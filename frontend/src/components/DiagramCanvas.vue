@@ -230,18 +230,20 @@
               fill="transparent"
             />
 
-            <template v-if="isNodeSelected(node.id) && editingId !== node.id">
-              <circle
-                v-for="p in portList(node)"
-                :key="p.name"
-                :cx="p.x"
-                :cy="p.y"
-                r="0.075"
-                class="port"
-                @pointerdown.stop="onPortDown(node, p, $event)"
-              />
-            </template>
           </g>
+
+          <!-- 端口置于最上层，避免被相邻/重叠节点遮挡 -->
+          <template v-if="selectedNode && editingId !== selectedNode.id">
+            <circle
+              v-for="p in portList(selectedNode)"
+              :key="p.name"
+              :cx="p.x"
+              :cy="p.y"
+              r="0.075"
+              class="port"
+              @pointerdown.stop="onPortDown(selectedNode, p, $event)"
+            />
+          </template>
         </g>
       </svg>
 
@@ -315,6 +317,11 @@ let drag = null
 let pan = null
 
 const hasGraph = computed(() => !!(model.value && model.value.nodes && model.value.nodes.length))
+
+const selectedNode = computed(() => {
+  if (selected.value?.type !== 'node' || !model.value) return null
+  return model.value.nodes.find((n) => n.id === selected.value.id) || null
+})
 
 function clamp(v, min, max) {
   return Math.min(max, Math.max(min, v))
@@ -736,9 +743,21 @@ function buildSemanticData() {
       const old = (base.participants || []).find((p) => p.id === n.id) || {}
       return { ...old, id: n.id, label: n.label || '' }
     })
+    const used = new Set()
     d.messages = edges.map((e, i) => {
-      const old = (base.messages || [])[i] || { id: `msg_${i}`, msg_type: 'sync', fragment_id: '' }
-      return { ...old, from_id: e.source, to_id: e.target, label: e.label || '' }
+      // 按起止参与者匹配旧消息，避免删除/重排消息后 msg_type/fragment_id 错位
+      const candidates = (base.messages || []).filter(
+        (m) => m.from_id === e.source && m.to_id === e.target && !used.has(m.id),
+      )
+      const old = candidates.find((m) => (m.label || '') === (e.label || '')) || candidates[0] || {}
+      if (old.id) used.add(old.id)
+      return {
+        ...old,
+        id: old.id || `msg_${i}`,
+        from_id: e.source,
+        to_id: e.target,
+        label: e.label || '',
+      }
     })
   }
   return d

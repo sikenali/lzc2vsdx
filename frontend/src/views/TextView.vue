@@ -6,7 +6,7 @@
         <div class="section-title-row">
           <span class="title-bar"></span>
           <span class="title-text">选择图表类型</span>
-          <span class="title-desc">单选，切换即重新生成</span>
+          <span class="title-desc">单选，发送后按所选类型生成</span>
         </div>
         <div class="selected-count"><span>已选</span><strong>1</strong><span>项</span></div>
       </div>

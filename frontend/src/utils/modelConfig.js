@@ -23,7 +23,15 @@ export async function loadModelConfig() {
 }
 
 export async function saveModelConfig(cfg) {
-  if (window.c2vsdx?.writeModelConfig) return await window.c2vsdx.writeModelConfig(cfg)
-  localStorage.setItem(KEY, JSON.stringify(cfg))
-  return { ok: true }
+  let res
+  if (window.c2vsdx?.writeModelConfig) {
+    res = await window.c2vsdx.writeModelConfig(cfg)
+  } else {
+    localStorage.setItem(KEY, JSON.stringify(cfg))
+    res = { ok: true }
+  }
+  if (res?.ok !== false) {
+    window.dispatchEvent(new CustomEvent('c2vsdx:model-config-updated', { detail: cfg }))
+  }
+  return res
 }

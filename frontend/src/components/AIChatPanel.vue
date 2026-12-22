@@ -84,8 +84,9 @@
         <span
           v-if="llmInfo.configured"
           class="ai-chat-model-picker-name"
-          :title="llmInfo.baseUrl ? `${llmInfo.baseUrl} · ${llmInfo.model}` : llmInfo.model"
-        >{{ llmInfo.model || '未命名模型' }}</span>
+          :title="`${llmInfo.baseUrl} · ${llmInfo.model}`"
+        >{{ llmInfo.model }}</span>
+        <span v-else-if="llmInfo.partial">LLM 配置不完整（需 BASE_URL / API_KEY / MODEL），使用内置规则解析</span>
         <span v-else>未配置 LLM，使用内置规则解析（可在 设置 → 模型管理 配置）</span>
       </div>
 
@@ -166,7 +167,7 @@ const input = ref('')
 const sending = ref(false)
 const listEl = ref(null)
 const inputEl = ref(null)
-const llmInfo = ref({ configured: false, model: '', baseUrl: '' })
+const llmInfo = ref({ configured: false, partial: false, model: '', baseUrl: '' })
 
 const typeLabel = computed(() => TYPE_LABELS[props.selectedType] || '图表')
 
@@ -186,13 +187,16 @@ async function refreshModelInfo() {
     const llm = cfg?.llm || {}
     const model = String(llm.model || '').trim()
     const baseUrl = String(llm.baseUrl || '').trim()
+    const apiKey = String(llm.apiKey || '').trim()
+    // 与后端 parser.llm_config() 对齐：BASE_URL / API_KEY / MODEL 三项齐全才启用 LLM
     llmInfo.value = {
-      configured: !!(model || baseUrl || llm.apiKey),
+      configured: !!(baseUrl && apiKey && model),
+      partial: !!(baseUrl || apiKey || model),
       model,
       baseUrl,
     }
   } catch {
-    llmInfo.value = { configured: false, model: '', baseUrl: '' }
+    llmInfo.value = { configured: false, partial: false, model: '', baseUrl: '' }
   }
 }
 
@@ -400,10 +404,12 @@ onMounted(() => {
   if (last?.mode === 'text' && last.text) input.value = last.text
   refreshModelInfo()
   window.addEventListener('focus', refreshModelInfo)
+  window.addEventListener('c2vsdx:model-config-updated', refreshModelInfo)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('focus', refreshModelInfo)
+  window.removeEventListener('c2vsdx:model-config-updated', refreshModelInfo)
   runToken += 1
   cleanupCurrent()
 })

@@ -36,6 +36,14 @@ test('设置菜单含模型管理', async () => {
   assert.match(modal, /label:\s*['"]模型管理['"]/)
   assert.match(modal, /ri-cpu-line/)
 })
+test('保存模型配置后通知 AI 面板即时刷新', async () => {
+  const util = await read('./utils/modelConfig.js')
+  assert.match(util, /c2vsdx:model-config-updated/)
+  const chat = await read('./components/AIChatPanel.vue')
+  assert.match(chat, /addEventListener\(['"]c2vsdx:model-config-updated['"]/)
+  assert.match(chat, /baseUrl\s*&&\s*apiKey\s*&&\s*model/)
+})
+
 test('模型管理页两卡 + utils 回退', async () => {
   const view = await read('../../frontend/src/components/settings/ModelSettingsView.vue')
   assert.match(view, /视觉模型/)
