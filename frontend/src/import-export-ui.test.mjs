@@ -16,3 +16,12 @@ test('DiagramCanvas 接入导入/导出且保留 VSDX', async () => {
   assert.match(canvas, /importedDoc/)
   assert.match(canvas, /导出 VSDX/)
 })
+
+test('TextView 传 title 给画布；main.js 有扩展名过滤器映射', async () => {
+  const tv = await read('./views/TextView.vue')
+  const main = await read('../../electron/main.js')
+  assert.match(tv, /title/)
+  for (const ext of ['vsdx', 'png', 'svg', 'json', 'drawio', 'graphml', 'vdx']) {
+    assert.match(main, new RegExp(ext), `缺少过滤器 ${ext}`)
+  }
+})

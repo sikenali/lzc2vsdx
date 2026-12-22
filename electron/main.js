@@ -11,6 +11,17 @@ let backendLog = null
 
 const isDev = !app.isPackaged || process.env.ELECTRON_DEV === '1'
 
+// 下载/另存为按扩展名选择保存对话框过滤器
+const DOWNLOAD_FILTERS = {
+  vsdx: { name: 'Visio 图表', extensions: ['vsdx'] },
+  vdx: { name: 'Visio VDX 文件', extensions: ['vdx'] },
+  png: { name: 'PNG 图片', extensions: ['png'] },
+  svg: { name: 'SVG 矢量图', extensions: ['svg'] },
+  json: { name: 'JSON 文件', extensions: ['json'] },
+  drawio: { name: 'Draw.io 文件', extensions: ['drawio'] },
+  graphml: { name: 'GraphML 文件', extensions: ['graphml'] },
+}
+
 function getFreePort() {
   return new Promise((resolve, reject) => {
     const server = net.createServer()
@@ -229,10 +240,13 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     session.defaultSession.on('will-download', (event, item, webContents) => {
       const win = BrowserWindow.fromWebContents(webContents)
+      const filename = item.getFilename()
+      const ext = path.extname(filename).slice(1).toLowerCase()
+      const filter = DOWNLOAD_FILTERS[ext] || { name: '所有文件', extensions: ['*'] }
       const savePath = dialog.showSaveDialogSync(win, {
-        title: '保存 VSDX 文件',
-        defaultPath: item.getFilename(),
-        filters: [{ name: 'Visio 图表', extensions: ['vsdx'] }],
+        title: `保存 ${filename}`,
+        defaultPath: filename,
+        filters: [filter],
       })
       if (!savePath) {
         item.cancel()

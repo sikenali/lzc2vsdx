@@ -39,6 +39,7 @@
         :preview="preview"
         :data="diagramData"
         :job-id="jobId"
+        :title="generatedTitle"
         :diagram-type="generatedType"
         :downloadable="downloadable"
         @update:data="onDataEdit"
@@ -98,6 +99,7 @@ const diagramData = ref(null)
 const jobId = ref(null)
 const downloadable = ref(false)
 const generatedType = ref('flowchart')
+const generatedTitle = ref('')
 
 onMounted(() => {
   const last = loadLastInput()
@@ -112,6 +114,7 @@ function onGenerated(payload) {
   jobId.value = payload.jobId
   downloadable.value = !!payload.downloadable
   generatedType.value = payload.diagramType || selected.value
+  generatedTitle.value = payload.title || ''
 }
 
 function onJobUpdated({ jobId: id, downloadable: canDownload }) {
