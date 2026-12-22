@@ -153,3 +153,75 @@ test('VDX 无 payload 报错；图片/未知格式报错', () => {
   assert.throws(() => parse('xx', 'x.unknownext'), /无法识别/)
   assert.throws(() => parse('', 'x.svg'), /文件内容为空/)
 })
+
+// ---- 评审修复：形状往返 / sequence 边界 / 图标 id 消毒 / SVG 坐标与转义 ----
+
+test('形状往返：C2VSDX SHAPES 经 docFromCanvas→docToCanvas 保持', () => {
+  const shapes = ['textbox', 'ellipse', 'hexagon', 'parallelogram', 'document', 'storage', 'diamond', 'stadium', 'rounded', 'rounded_rectangle', 'layer', 'lane', 'rectangle']
+  const nodes = shapes.map((s, i) => ({ id: 'n' + i, x: 1 + i * 2, y: 2, w: 1.4, h: 0.6, label: s, shape: s }))
+  const model = { width: 8, height: 6, nodes, edges: [], lifelines: null, fragments: [] }
+  const doc = docFromCanvas(model, null, 'flowchart', 'T')
+  const back = docToCanvas(doc)
+  back.nodes.forEach((n, i) => assert.equal(n.shape, shapes[i], `shape ${shapes[i]} 丢失，得到 ${n.shape}`))
+})
+
+test('sequence 无 zone 时边界覆盖消息行与生命线', () => {
+  const doc = normalizeDoc({
+    module: 'sequence', name: 'S',
+    nodes: [{ id: 'a', type: 'actor', x: 40, y: 30, w: 132, h: 54, label: 'A' },
+            { id: 'b', type: 'participant', x: 400, y: 30, w: 132, h: 54, label: 'B' }],
+    edges: [{ id: 'm1', from: 'a', to: 'b', label: 'hi', seqY: 300 }],
+    zones: [],
+  }, 'sequence')
+  const m = docToCanvas(doc)
+  assert.ok(m.height >= 300 / K + 0.4, `height ${m.height} 未覆盖消息行`)
+  assert.ok(m.lifelines.every((l) => l.y2 >= 300 / K))
+})
+
+test('sequence 边缺少 seqY 也会生成消息行（不消失）', () => {
+  const doc = normalizeDoc({
+    module: 'sequence', name: 'S',
+    nodes: [{ id: 'a', type: 'actor', x: 40, y: 30, w: 132, h: 54, label: 'A' },
+            { id: 'b', type: 'participant', x: 400, y: 30, w: 132, h: 54, label: 'B' }],
+    edges: [
+      { id: 'm1', from: 'a', to: 'b', label: 'x', seqY: 300 },
+      { id: 'm2', from: 'b', to: 'a', label: 'y' },
+    ],
+    zones: [],
+  }, 'sequence')
+  const m = docToCanvas(doc)
+  assert.ok(m.edges[0].points && m.edges[0].points.length >= 2)
+  assert.ok(m.edges[1].points && m.edges[1].points.length >= 2, '无 seqY 的边未生成点')
+})
+
+test('图标节点 id 消毒：恶意 id 不进入 iconSvg', () => {
+  const doc = normalizeDoc({
+    module: 'topology', name: 'T',
+    nodes: [{ id: 'a" onerror="x', type: 'router', x: 10, y: 10, w: 124, h: 86, label: 'R' }],
+    edges: [],
+  }, 'topology')
+  const m = docToCanvas(doc)
+  assert.ok(m.nodes[0].iconSvg)
+  // 恶意引号被替换，不产生可执行的 onerror 属性
+  assert.ok(!/onerror\s*=/.test(m.nodes[0].iconSvg), 'iconSvg 含可执行 onerror 属性')
+  assert.ok(!m.nodes[0].iconSvg.includes('" onerror'), '存在未转义的 " onerror 注入')
+  // 渐变 id 已命名空间化且使用消毒后的节点 id
+  assert.ok(m.nodes[0].iconSvg.includes('_tp1'), '渐变 id 未命名空间化')
+  assert.ok(!m.nodes[0].iconSvg.includes('onerror="x'), '渐变 id 保留原始引号内容')
+})
+
+test('buildSVG 不双重平移，且转义颜色属性', () => {
+  const doc = normalizeDoc({
+    module: 'flowchart', name: 'T',
+    nodes: [{ id: 'a', type: 'start', x: 10, y: 20, w: 120, h: 54, label: '开始', fill: '#fff" onload="x', stroke: '#16A34A' }],
+    edges: [], zones: [],
+  }, 'flowchart')
+  const out = buildSVG(doc)
+  assert.match(out.content, /<rect x="10" y="20" width="120" height="54"/)
+  assert.doesNotMatch(out.content, /translate\(10,20\)/)
+  assert.match(out.content, /&quot;/)
+  // 原始引号被转义，不产生未转义 " onload= 属性
+  assert.doesNotMatch(out.content, /" onload=/)
+  // 节点体坐标不重复（只出现一次该 rect）
+  assert.equal((out.content.match(/<rect x="10" y="20" width="120" height="54"/g) || []).length, 1)
+})

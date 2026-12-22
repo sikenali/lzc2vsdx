@@ -19,12 +19,24 @@ function b64utf8(str) {
 
 function bounds(doc) {
   const items = (doc.zones || []).concat(doc.nodes || [])
-  if (!items.length) return { x: 0, y: 0, w: 900, h: 600 }
+  const byId = {}
+  for (const n of doc.nodes || []) byId[n.id] = n
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity
-  for (const o of items) {
-    x1 = Math.min(x1, o.x); y1 = Math.min(y1, o.y)
-    x2 = Math.max(x2, o.x + o.w); y2 = Math.max(y2, o.y + o.h)
+  const add = (x, y) => {
+    if (x == null || y == null || Number.isNaN(x) || Number.isNaN(y)) return
+    x1 = Math.min(x1, x); y1 = Math.min(y1, y)
+    x2 = Math.max(x2, x); y2 = Math.max(y2, y)
   }
+  for (const o of items) { add(o.x, o.y); add(o.x + o.w, o.y + o.h) }
+  // 连线路由与消息行也参与边界（避免时序图消息被裁掉）。
+  for (const e of doc.edges || []) {
+    if (Array.isArray(e.seqY) || e.seqY != null) {
+      const a = byId[e.from], b = byId[e.to]
+      if (a && b) { add(a.x + a.w / 2, e.seqY); add(b.x + b.w / 2, e.seqY) }
+    }
+    for (const p of e.points || []) add(p[0], p[1])
+  }
+  if (x1 === Infinity) return { x: 0, y: 0, w: 900, h: 600 }
   const pad = 60
   return { x: x1 - pad, y: y1 - pad, w: (x2 - x1) + pad * 2, h: (y2 - y1) + pad * 2 }
 }
@@ -49,10 +61,10 @@ export function buildJSON(doc) {
   }
 }
 
-// 节点图形体（程序化回退用；坐标 px）。
+// 节点图形体（程序化回退用；坐标 px，绝对坐标，由调用方决定是否包裹平移）。
 function nodeBody(n) {
   const { x, y, w, h } = n
-  const fill = n.fill || '#FFFFFF', stroke = n.stroke || '#D9D2C2'
+  const fill = esc(n.fill || '#FFFFFF'), stroke = esc(n.stroke || '#D9D2C2')
   const sw = n.border || 2
   const shape = mapTypeToShape(n.type)
   if (shape === 'ellipse') return `<ellipse cx="${x + w / 2}" cy="${y + h / 2}" rx="${w / 2}" ry="${h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`
@@ -75,7 +87,7 @@ export function buildSVG(doc, renderData) {
   s += '<rect x="' + num(bd.x) + '" y="' + num(bd.y) + '" width="' + num(bd.w) + '" height="' + num(bd.h) + '" fill="#FFFFFF"/>\n'
   s += '<g font-family="Microsoft YaHei, Segoe UI, Arial, sans-serif">\n'
   for (const z of doc.zones || []) {
-    const col = z.color || '#16A34A'
+    const col = esc(z.color || '#16A34A')
     s += `<rect x="${num(z.x)}" y="${num(z.y)}" width="${num(z.w)}" height="${num(z.h)}" rx="14" fill="${col}" fill-opacity="0.08" stroke="${col}" stroke-width="1.5" stroke-dasharray="9 6"/>\n`
     s += `<text x="${num(z.x + 11)}" y="${num(z.y - 7)}" font-size="12" font-weight="bold" fill="${col}">${esc(z.name || '')}</text>\n`
   }
@@ -85,7 +97,7 @@ export function buildSVG(doc, renderData) {
     if (!a || !b) continue
     const x1 = a.x + a.w / 2, y1 = a.y + a.h / 2, x2 = b.x + b.w / 2, y2 = b.y + b.h / 2
     const dash = dashArray(e.style)
-    s += `<path d="M ${num(x1)} ${num(y1)} L ${num(x2)} ${num(y2)}" fill="none" stroke="${e.color || '#C9C2B4'}" stroke-width="${e.width || 2}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>\n`
+    s += `<path d="M ${num(x1)} ${num(y1)} L ${num(x2)} ${num(y2)}" fill="none" stroke="${esc(e.color || '#C9C2B4')}" stroke-width="${e.width || 2}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>\n`
     if (e.label) {
       const mx = (x1 + x2) / 2, my = (y1 + y2) / 2
       const w = String(e.label).length * 12 + 16
@@ -93,12 +105,11 @@ export function buildSVG(doc, renderData) {
       s += `<text x="${num(mx)}" y="${num(my + 4)}" text-anchor="middle" font-size="11" fill="#475569">${esc(e.label)}</text>\n`
     }
   }
-  // 节点
+  // 节点（nodeBody 用绝对坐标，不再包裹 translate，避免二次平移）
   for (const n of doc.nodes || []) {
-    s += `<g transform="translate(${num(n.x)},${num(n.y)})">\n` + nodeBody(n) + '\n'
+    s += nodeBody(n) + '\n'
     const ty = n.y + n.h + 16
-    s += `<text x="${num(n.x + n.w / 2)}" y="${num(ty)}" text-anchor="middle" font-size="${n.fontSize || 12}" font-weight="600" fill="${n.textColor || '#3A3A3A'}">${esc(n.label)}</text>\n`
-    s += '</g>\n'
+    s += `<text x="${num(n.x + n.w / 2)}" y="${num(ty)}" text-anchor="middle" font-size="${n.fontSize || 12}" font-weight="600" fill="${esc(n.textColor || '#3A3A3A')}">${esc(n.label)}</text>\n`
   }
   s += '</g>\n</svg>'
   return { filename: safeName(doc.name) + '.svg', content: s, mime: 'image/svg+xml', width: bd.w, height: bd.h }
@@ -180,7 +191,7 @@ function drawioShape(n) {
   else if (shape === 'diamond') st = 'shape=rhombus;'
   else if (shape === 'storage') st = 'shape=cylinder3;boundedLbl=1;'
   else st = 'rounded=1;arcSize=18;'
-  st += `strokeColor=${n.stroke || '#D9D2C2'};fillColor=${n.fill || '#FFFFFF'};`
+  st += `strokeColor=${esc(n.stroke || '#D9D2C2')};fillColor=${esc(n.fill || '#FFFFFF')};`
   st += 'fontSize=12;fontStyle=1;html=0;whiteSpace=wrap;'
   return st
 }
@@ -192,7 +203,7 @@ export function buildDrawio(doc) {
   s += '<mxCell id="0"/>\n<mxCell id="1" parent="0"/>\n'
   for (const z of doc.zones || []) {
     const col = z.color || '#16A34A'
-    const st = `rounded=1;arcSize=8;dashed=1;dashPattern=8 8;strokeColor=${col};fillColor=${col};fillOpacity=8;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=14;fontColor=${col};html=0;`
+    const st = `rounded=1;arcSize=8;dashed=1;dashPattern=8 8;strokeColor=${esc(col)};fillColor=${esc(col)};fillOpacity=8;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontStyle=1;fontSize=14;fontColor=${esc(col)};html=0;`
     s += `<mxCell id="${esc(z.id)}" value="${esc(z.name || '')}" style="${st}" vertex="1" parent="1"><mxGeometry x="${num(z.x)}" y="${num(z.y)}" width="${num(z.w)}" height="${num(z.h)}" as="geometry"/></mxCell>\n`
   }
   for (const n of doc.nodes || []) {
@@ -201,7 +212,7 @@ export function buildDrawio(doc) {
   for (const e of doc.edges || []) {
     const dash = e.style === 'dashed' ? 'dashPattern=8 8;' : (e.style === 'dotted' ? 'dashPattern=1 5;' : '')
     const st = 'edgeStyle=OrthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=0;' + dash
-      + `strokeColor=${e.color || '#C9C2B4'};strokeWidth=${e.width || 2};fontSize=11;`
+      + `strokeColor=${esc(e.color || '#C9C2B4')};strokeWidth=${e.width || 2};fontSize=11;`
     let geo = '<mxGeometry relative="1" as="geometry"'
     if (doc.module === 'sequence' && e.seqY != null) {
       const byId = {}
@@ -255,7 +266,7 @@ export function buildVDX(doc) {
   const ox = bd.x - 20, oy = bd.y - 20
   const vx = (x) => num((x - ox) / 96)
   const vy = (y) => num(pageH - ((y - oy) / 96))
-  const cell = (n, v) => `<Cell N="${n}" V="${v}"/>`
+  const cell = (n, v) => `<Cell N="${n}" V="${esc(v)}"/>`
   function geomRect(w, h) {
     const hw = num(w / 192), hh = num(h / 192)
     return '<Section N="Geometry" IX="0">' +

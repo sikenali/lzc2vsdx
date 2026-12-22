@@ -68,26 +68,49 @@ export function resolveColor(c, fallback) {
   return c
 }
 
+// TuoPu 类型 → C2VSDX 画布形状（导入路径；未识别回落 rectangle）。
 const TYPE_TO_SHAPE = {
   start: 'stadium', decision: 'diamond', connector: 'diamond',
   document: 'document', data: 'storage', database: 'storage', storage: 'storage', seqdb: 'storage',
   io: 'parallelogram', cloud: 'ellipse', ellipse: 'ellipse',
   layer: 'layer', lane: 'lane',
+  // 画布原生形状经 docFromCanvas 写入 doc.type 后，再经此表还原同一形状（双向往返）。
+  textbox: 'textbox', hexagon: 'hexagon', parallelogram: 'parallelogram',
+  rounded: 'rounded', rounded_rectangle: 'rounded_rectangle', rectangle: 'rectangle',
+}
+
+// C2VSDX 画布形状 → 规范 TuoPu 类型（导出路径；每个 SHAPES 值一个规范类型）。
+// 与 TYPE_TO_SHAPE 构成双射：SHAPE → 规范类型 → 同一 SHAPE。
+const SHAPE_TO_TYPE = {
+  textbox: 'textbox', ellipse: 'ellipse', hexagon: 'hexagon',
+  parallelogram: 'io', document: 'document', storage: 'storage',
+  diamond: 'decision', stadium: 'start', rounded: 'rounded',
+  rounded_rectangle: 'rounded_rectangle', layer: 'layer', lane: 'lane', rectangle: 'rectangle',
 }
 
 export function mapTypeToShape(type) {
   return TYPE_TO_SHAPE[type] || 'rectangle'
 }
 
+export function mapShapeToType(shape) {
+  return SHAPE_TO_TYPE[shape] || shape || 'rectangle'
+}
+
 // 从 shapeLibrary 图标生成去文字、渐变 id 命名空间化的嵌套 SVG 内容。
+// nodeId 可能来自用户导入文件，先消毒为安全字符，防止经 v-html 注入 SVG/HTML。
+function safeIconId(id) {
+  return String(id || 'n').replace(/[^A-Za-z0-9_.-]/g, '_')
+}
+
 function prepareIcon(item, nodeId) {
+  const ns = safeIconId(nodeId)
   const vb = /viewBox="([^"]+)"/.exec(item.svg)?.[1] || '0 0 120 54'
   let inner = item.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')
   inner = inner.replace(/<text\b[\s\S]*?<\/text>/g, '').replace(/<text\b[^>]*\/>/g, '')
   const ids = [...inner.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
   for (const id of ids) {
-    inner = inner.replace(new RegExp('id="' + id + '"', 'g'), `id="${nodeId}_${id}"`)
-    inner = inner.replace(new RegExp('url\\(#' + id + '\\)', 'g'), `url(#${nodeId}_${id})`)
+    inner = inner.replace(new RegExp('id="' + id + '"', 'g'), `id="${ns}_${id}"`)
+    inner = inner.replace(new RegExp('url\\(#' + id + '\\)', 'g'), `url(#${ns}_${id})`)
   }
   return { viewBox: vb, inner }
 }
@@ -169,7 +192,7 @@ export function docFromCanvas(model, baseData, diagramType, title) {
   const edges = (model && model.edges) || []
 
   doc.nodes = nodes.map((n) => {
-    const type = n.type || n.shape || 'rectangle'
+    const type = n.type || mapShapeToType(n.shape)
     return {
       id: n.id, type,
       x: num((n.x - n.w / 2) * K), y: num((n.y - n.h / 2) * K),
@@ -256,13 +279,16 @@ export function docToCanvas(doc) {
   let lifelines = null
   const hasSeq = module === 'sequence' || edges.some((e) => e.docEdge && e.docEdge.seqY != null)
   if (hasSeq) {
+    // 起点 y：所有参与者底部以下，消息行依次下移，避免叠字。
     let maxY = 0
+    for (const n of nodes) maxY = Math.max(maxY, n.y + n.h / 2)
+    let cursor = maxY + 0.3
     for (const e of edges) {
       const sy = e.docEdge && e.docEdge.seqY != null ? Number(e.docEdge.seqY) / K : null
-      if (sy != null) {
-        e.points = [[byId[e.source].x, sy], [byId[e.target].x, sy]]
-        maxY = Math.max(maxY, sy)
-      }
+      const y = sy != null ? sy : cursor
+      cursor = Math.max(cursor, y + 0.3)
+      e.points = [[byId[e.source].x, y], [byId[e.target].x, y]]
+      maxY = Math.max(maxY, y)
     }
     lifelines = nodes.map((n) => ({
       id: n.id, x: n.x, y1: n.y + n.h / 2, y2: Math.max(maxY + 0.8, n.y + n.h / 2 + 0.5),
@@ -272,10 +298,16 @@ export function docToCanvas(doc) {
     edges.forEach((e, i) => { e.points = routed[i].points })
   }
 
-  // 世界边界
+  // 世界边界：覆盖节点、区域、连线路由与消息行。
   let maxX = 8, maxY = 6
   for (const n of nodes) maxX = Math.max(maxX, n.x + n.w / 2 + 0.4), maxY = Math.max(maxY, n.y + n.h / 2 + 0.4)
   for (const z of zones) maxX = Math.max(maxX, z.x + z.w), maxY = Math.max(maxY, z.y + z.h)
+  for (const e of edges) {
+    for (const p of e.points || []) {
+      maxX = Math.max(maxX, p[0] + 0.4), maxY = Math.max(maxY, p[1] + 0.4)
+    }
+  }
+  for (const l of lifelines || []) maxY = Math.max(maxY, l.y2 + 0.2)
 
   return {
     module, width: maxX, height: maxY,

@@ -145,7 +145,9 @@
               :stroke="isEdgeSelected(i) ? 'var(--tech-cyan)' : (edge.color || (edge.dashed ? 'var(--diagram-line-soft)' : 'var(--diagram-line)'))"
               :stroke-width="edge.width ? edge.width / 72 : 0.04"
               :stroke-dasharray="edge.dashed ? '0.14 0.12' : ''"
-              marker-end="url(#canvas-arrow)"
+              :opacity="edge.opacity != null ? edge.opacity / 100 : 1"
+              :marker-end="edge.arrow === 'start' || edge.arrow === 'none' ? '' : 'url(#canvas-arrow)'"
+              :marker-start="edge.arrow === 'end' || edge.arrow === 'none' ? '' : 'url(#canvas-arrow)'"
             />
             <text
               v-if="edge.label"
@@ -175,6 +177,14 @@
             @dblclick.stop="startRename(node)"
           >
             <template v-if="node.iconKey">
+              <!-- 图标字形背后的底色/描边：恢复 doc fill/stroke/borderWidth -->
+              <rect
+                :x="node.x - node.w / 2" :y="node.y - node.h / 2"
+                :width="node.w" :height="node.h" rx="0.08"
+                :fill="node.fill || 'var(--diagram-fill)'"
+                :stroke="node.border || 'var(--diagram-border)'"
+                :stroke-width="strokeW(node)"
+              />
               <svg
                 :x="node.x - node.w / 2" :y="node.y - node.h / 2"
                 :width="node.w" :height="node.h" :viewBox="node.iconViewBox"
@@ -188,7 +198,7 @@
                 :cx="node.x" :cy="node.y" :rx="node.w / 2" :ry="node.h / 2"
                 :fill="node.fill || 'var(--diagram-fill)'"
                 :stroke="node.border || 'var(--diagram-border)'"
-                stroke-width="0.05"
+                :stroke-width="strokeW(node)"
               />
             </template>
             <template v-else-if="node.shape === 'hexagon'">
@@ -196,7 +206,7 @@
                 :points="hexPoints(node)"
                 :fill="node.fill || 'var(--diagram-fill)'"
                 :stroke="node.border || 'var(--diagram-border)'"
-                stroke-width="0.05"
+                :stroke-width="strokeW(node)"
               />
             </template>
             <template v-else-if="node.shape === 'parallelogram'">
@@ -204,7 +214,7 @@
                 :points="parallelogramPoints(node)"
                 :fill="node.fill || 'var(--diagram-fill)'"
                 :stroke="node.border || 'var(--diagram-border)'"
-                stroke-width="0.05"
+                :stroke-width="strokeW(node)"
               />
             </template>
             <template v-else-if="node.shape === 'document'">
@@ -212,7 +222,7 @@
                 :d="documentPath(node)"
                 :fill="node.fill || 'var(--diagram-fill)'"
                 :stroke="node.border || 'var(--diagram-border)'"
-                stroke-width="0.05"
+                :stroke-width="strokeW(node)"
               />
             </template>
             <template v-else-if="node.shape === 'storage'">
@@ -221,7 +231,7 @@
                 :width="node.w" :height="node.h" :rx="node.w * 0.12"
                 :fill="node.fill || 'var(--diagram-fill)'"
                 :stroke="node.border || 'var(--diagram-border)'"
-                stroke-width="0.05"
+                :stroke-width="strokeW(node)"
               />
             </template>
             <template v-else-if="node.shape === 'diamond'">
@@ -229,7 +239,7 @@
                 :points="diamondPoints(node)"
                 :fill="node.fill || 'var(--diagram-fill-warn)'"
                 :stroke="node.border || 'var(--diagram-border-warn)'"
-                stroke-width="0.05"
+                :stroke-width="strokeW(node)"
               />
             </template>
             <template v-else-if="node.shape === 'stadium' || node.shape === 'rounded' || node.shape === 'rounded_rectangle'">
@@ -238,7 +248,7 @@
                 :width="node.w" :height="node.h" :rx="Math.min(node.h / 2, 0.3)"
                 :fill="node.fill || 'var(--diagram-fill)'"
                 :stroke="node.border || 'var(--diagram-border)'"
-                stroke-width="0.05"
+                :stroke-width="strokeW(node)"
               />
             </template>
             <template v-else>
@@ -248,7 +258,7 @@
                 :rx="node.shape === 'layer' || node.shape === 'lane' ? 0.1 : 0"
                 :fill="node.fill || fillFor(node)"
                 :stroke="node.border || borderFor(node)"
-                stroke-width="0.05"
+                :stroke-width="strokeW(node)"
               />
             </template>
 
@@ -258,6 +268,7 @@
               :y="labelY(node)"
               class="node-label"
               :fill="node.text_color || textFor(node)"
+              :style="{ fontSize: labelFont(node) + 'px' }"
               text-anchor="middle"
             >
               <tspan v-for="(line, li) in wrap(node.label, node.w)" :key="li" :x="node.x" :dy="li === 0 ? 0 : 0.26">{{ line }}</tspan>
@@ -408,17 +419,26 @@ function clonePreview(p) {
 }
 
 function bounds() {
-  const nodes = model.value?.nodes || []
-  const w = model.value?.width || 8
-  const h = model.value?.height || 6
+  const m = model.value
+  if (!m) return { minX: 0, minY: 0, maxX: 8, maxY: 6 }
+  const nodes = m.nodes || []
+  const w = m.width || 8
+  const h = m.height || 6
   if (!nodes.length) return { minX: 0, minY: 0, maxX: w, maxY: h }
   let minX = 0, minY = 0, maxX = w, maxY = h
-  for (const n of nodes) {
-    minX = Math.min(minX, n.x - n.w / 2)
-    maxX = Math.max(maxX, n.x + n.w / 2)
-    minY = Math.min(minY, n.y - n.h / 2)
-    maxY = Math.max(maxY, n.y + n.h / 2)
+  const add = (x, y) => {
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x)
+    minY = Math.min(minY, y); maxY = Math.max(maxY, y)
   }
+  for (const n of nodes) {
+    add(n.x - n.w / 2, n.y - n.h / 2)
+    add(n.x + n.w / 2, n.y + n.h / 2)
+  }
+  for (const z of m.zones || []) { add(z.x, z.y); add(z.x + z.w, z.y + z.h) }
+  for (const e of m.edges || []) {
+    for (const p of e.points || []) add(p[0], p[1])
+  }
+  for (const l of m.lifelines || []) { add(l.x, l.y1); add(l.x, l.y2) }
   return { minX, minY, maxX, maxY }
 }
 
@@ -508,6 +528,14 @@ function rerouteEdges() {
       lastY = Math.max(lastY, y) + 0.5
       return { ...e, points: [[s.x, y], [t.x, y]] }
     })
+    // 生命线随参与者横移，且延伸覆盖最新消息行
+    if (model.value.lifelines) {
+      const y2 = Math.max(lastY + 0.3, ...model.value.lifelines.map((l) => l.y2))
+      model.value.lifelines = model.value.lifelines.map((l) => {
+        const n = byId[l.id]
+        return n ? { ...l, x: n.x, y2: Math.max(y2, n.y + n.h / 2 + 0.5) } : l
+      })
+    }
   } else {
     model.value.edges = recomputeEdges(model.value.nodes, model.value.edges)
   }
@@ -647,7 +675,7 @@ function addNode() {
   if (!model.value) return
   const center = viewportCenterWorld()
   const id = `n_${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`
-  model.value.nodes.push({
+  const node = {
     id,
     label: '新节点',
     x: round2(center.x),
@@ -655,7 +683,17 @@ function addNode() {
     w: 1.4,
     h: 0.6,
     shape: 'rectangle',
-  })
+    fill: undefined,
+    border: undefined,
+    borderWidth: 2,
+    fontSize: 12,
+    text_color: undefined,
+  }
+  model.value.nodes.push(node)
+  if (activeModule.value === 'sequence') {
+    if (!model.value.lifelines) model.value.lifelines = []
+    model.value.lifelines.push({ id, x: node.x, y1: node.y + node.h / 2, y2: node.y + node.h / 2 + 0.5 })
+  }
   selected.value = { type: 'node', id }
   sync()
 }
@@ -837,6 +875,16 @@ function labelY(node) {
   return node.y - textOffset(node)
 }
 
+// 描边宽度：doc border（px）→ 世界单位；未指定回落 0.05。
+function strokeW(node) {
+  return node.borderWidth != null ? Number(node.borderWidth) / K : 0.05
+}
+
+// 标签字号：doc fontSize（px）→ 世界单位；未指定回落 0.18。
+function labelFont(node) {
+  return node.fontSize != null ? Number(node.fontSize) / K : 0.18
+}
+
 function sync() {
   if (!model.value) return
   if (importedDoc.value) {
@@ -864,11 +912,13 @@ function syncDocFromModel() {
       w: round2(n.w * K),
       h: round2(n.h * K),
       label: n.label == null ? '' : String(n.label),
-      fill: n.fill || base.fill,
-      stroke: n.border || base.stroke,
+      fill: n.fill || base.fill || '#FFFFFF',
+      stroke: n.border || base.stroke || '#D9D2C2',
       border: base.border == null ? (n.borderWidth || 2) : base.border,
       fontSize: n.fontSize == null ? (base.fontSize || 12) : Number(n.fontSize),
-      textColor: n.text_color || base.textColor,
+      textColor: n.text_color || base.textColor || '#3A3A3A',
+      scope: base.scope == null ? null : base.scope,
+      domain: base.domain == null ? null : base.domain,
     }
   })
 
@@ -880,9 +930,11 @@ function syncDocFromModel() {
     const seqY = activeModule.value === 'sequence' && e.points?.length
       ? round2(e.points[0][1] * K)
       : (base.seqY == null ? null : Number(base.seqY))
+    // 稳定 id：生成一次并写回画布边，避免每次导出重新生成
+    if (!e.id) e.id = base.id || `e_${i}_${Date.now().toString(36)}`
     return {
       ...base,
-      id: e.id || base.id || `e_${i}_${Date.now().toString(36)}`,
+      id: e.id,
       from: e.source,
       to: e.target,
       label: e.label == null ? '' : String(e.label),
