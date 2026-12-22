@@ -97,3 +97,30 @@ export function textFor(node) {
   if (label.includes('错误') || label.includes('失败')) return 'var(--diagram-text-warn)'
   return 'var(--diagram-text)'
 }
+
+// 按源/目标节点中心重算边的正交折线（与后端 jobs.py::_route_edges 一致），不修改入参。
+export function recomputeEdges(nodes, edges) {
+  const byId = {}
+  for (const n of nodes || []) byId[n.id] = n
+  return (edges || []).map((edge) => {
+    const next = { ...edge, points: [] }
+    const src = byId[edge.source]
+    const tgt = byId[edge.target]
+    if (!src || !tgt) return next
+    const sx = src.x, sy = src.y, tx = tgt.x, ty = tgt.y
+    if (Math.abs(sy - ty) < 0.01) {
+      if (tx >= sx) {
+        next.points = [[sx + src.w / 2, sy], [tx - tgt.w / 2, ty]]
+      } else {
+        next.points = [[sx - src.w / 2, sy], [tx + tgt.w / 2, ty]]
+      }
+    } else if (ty > sy) {
+      const mid = (sy + src.h / 2 + ty - tgt.h / 2) / 2
+      next.points = [[sx, sy + src.h / 2], [sx, mid], [tx, mid], [tx, ty - tgt.h / 2]]
+    } else {
+      const mid = (sy - src.h / 2 + ty + tgt.h / 2) / 2
+      next.points = [[sx, sy - src.h / 2], [sx, mid], [tx, mid], [tx, ty + tgt.h / 2]]
+    }
+    return next
+  })
+}
