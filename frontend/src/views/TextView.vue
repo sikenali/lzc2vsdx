@@ -20,7 +20,18 @@
           @select="selected = $event"
         />
       </div>
+
+      <button type="button" class="shape-library-entry" @click="openShapeLibrary">
+        <span class="entry-icon"><i class="ri-shape-2-line"></i></span>
+        <span class="entry-texts">
+          <span class="entry-title">形状图标库</span>
+          <span class="entry-desc">6 类线框图形 + 48 款拓扑设备</span>
+        </span>
+        <span class="entry-count">{{ SHAPE_COUNT }}</span>
+      </button>
     </aside>
+
+    <ShapeLibraryModal v-model="showShapeLibrary" :initial-category="shapeLibraryCategory" />
 
     <!-- ── 中：可编辑画布 ── -->
     <main class="middle-column">
@@ -54,7 +65,9 @@ import { useRouter } from 'vue-router'
 import TypeCard from '../components/TypeCard.vue'
 import DiagramCanvas from '../components/DiagramCanvas.vue'
 import AIChatPanel from '../components/AIChatPanel.vue'
+import ShapeLibraryModal from '../components/ShapeLibraryModal.vue'
 import { DIAGRAM_ICONS } from '../components/diagramIcons'
+import { SHAPE_COUNT } from '../components/shapeLibrary'
 import { loadLastInput, loadSession, saveSession } from '../api/store'
 
 const router = useRouter()
@@ -71,6 +84,14 @@ const types = [
 
 const selected = ref('flowchart')
 const model = ref('c2vsdx-graph-v2')
+const showShapeLibrary = ref(false)
+const shapeLibraryCategory = ref('all')
+
+function openShapeLibrary() {
+  // 默认打开当前所选图表类型对应的形状分组
+  shapeLibraryCategory.value = selected.value
+  showShapeLibrary.value = true
+}
 
 const preview = ref(null)
 const diagramData = ref(null)
@@ -162,6 +183,75 @@ function goResult() {
   flex-direction: column;
   gap: 8px;
   padding-right: 2px;
+}
+
+/* ── 左栏：形状图标库入口 ── */
+.shape-library-entry {
+  flex: none;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 0.6px dashed rgba(var(--tech-cyan-rgb), 0.32);
+  text-align: left;
+  transition: border-color var(--t-fast) var(--ease-smooth),
+              background var(--t-fast) var(--ease-smooth),
+              box-shadow var(--t-fast) var(--ease-smooth);
+}
+
+.shape-library-entry:hover {
+  border-color: var(--tech-cyan);
+  background: rgba(var(--tech-cyan-rgb), 0.05);
+  box-shadow: var(--glow-xs);
+}
+
+.entry-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--tech-cyan-rgb), 0.1);
+  color: var(--tech-cyan);
+  font-size: 17px;
+}
+
+.entry-texts {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.entry-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  font-family: var(--font-display);
+}
+
+.entry-desc {
+  font-size: 11px;
+  color: var(--ink-4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.entry-count {
+  flex: none;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--tech-cyan);
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: rgba(var(--tech-cyan-rgb), 0.1);
 }
 
 /* ── 中栏：画布 ── */
