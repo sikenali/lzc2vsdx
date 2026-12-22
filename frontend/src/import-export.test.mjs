@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { K, normalizeDoc, docFromCanvas, docToCanvas, safeName } from './utils/docModel.js'
 import { payloadComment, buildJSON, buildSVG, buildDrawio, buildGraphML, buildVDX } from './utils/exporters.js'
+import { parse, sniff, encodePayload } from './utils/importers.js'
 
 const exportDoc = normalizeDoc({
   module: 'flowchart', name: '流程',
@@ -115,4 +116,40 @@ test('docToCanvas 保持时序图消息行 y（seqY/K）', () => {
 
 test('safeName 替换非法字符', () => {
   assert.equal(safeName('a/b:c*d?e"f<g>h|i'), 'a_b_c_d_e_f_g_h_i')
+})
+
+test('sniff 按头部识别格式', () => {
+  assert.equal(sniff('<svg xmlns=...>', 'x.svg'), 'svg')
+  assert.equal(sniff('<mxfile>', 'x.drawio'), 'drawio')
+  assert.equal(sniff('<graphml>', 'x.graphml'), 'graphml')
+  assert.equal(sniff('<VisioDocument>', 'x.vdx'), 'vdx')
+  assert.equal(sniff('abc', 'x.json'), 'json')
+})
+
+test('parse JSON 直读', () => {
+  const doc = normalizeDoc({ module: 'flowchart', name: 'J', nodes: [{ id: 'a', x: 1, y: 2, w: 3, h: 4, label: 'A' }], edges: [] }, 'flowchart')
+  const r = parse(JSON.stringify(doc), 'x.json')
+  assert.equal(r.format, 'json')
+  assert.equal(r.doc.nodes.length, 1)
+})
+
+test('parse 还原内嵌 payload（各格式 + 两种标记）', () => {
+  const doc = normalizeDoc({ module: 'sequence', name: 'S', nodes: [{ id: 'a', x: 1, y: 2, w: 3, h: 4, label: 'A' }], edges: [] }, 'sequence')
+  const payload = encodePayload(doc)
+  for (const [fmt, head] of [['svg', '<svg></svg>'], ['drawio', '<mxfile></mxfile>'], ['graphml', '<graphml></graphml>'], ['vdx', '<VisioDocument></VisioDocument>']]) {
+    const r = parse(head + '\n' + payload, 'x.' + fmt)
+    assert.equal(r.format, fmt)
+    assert.equal(r.doc.module, 'sequence')
+    assert.equal(r.doc.nodes[0].label, 'A')
+  }
+  // C2VSDX-DOC 标记也可识别
+  const custom = payload.replace('TUOPU-DOC', 'C2VSDX-DOC')
+  assert.equal(parse('<svg>' + custom + '</svg>', 'x.svg').doc.nodes.length, 1)
+})
+
+test('VDX 无 payload 报错；图片/未知格式报错', () => {
+  assert.throws(() => parse('<VisioDocument></VisioDocument>', 'x.vdx'), /JSON 备份导入/)
+  assert.throws(() => parse('xx', 'x.png'), /图片文件/)
+  assert.throws(() => parse('xx', 'x.unknownext'), /无法识别/)
+  assert.throws(() => parse('', 'x.svg'), /文件内容为空/)
 })
