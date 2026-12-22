@@ -20,7 +20,36 @@
         <button class="tool-btn" :disabled="!jobId" @click="$emit('open-result')">
           <i class="ri-file-list-3-line"></i><span>查看结果</span>
         </button>
-        <button class="tool-btn primary" :disabled="!downloadable || !jobId" @click="download">
+
+        <!-- 导入 -->
+        <button class="tool-btn" :disabled="false" title="导入图纸：JSON 备份 / SVG / Draw.io / GraphML / Visio VDX" @click="pickImport">
+          <i class="ri-upload-2-line"></i><span>导入</span>
+        </button>
+        <input
+          ref="fileInput"
+          type="file"
+          accept=".json,.svg,.drawio,.graphml,.xml,.vdx"
+          style="display:none"
+          @change="onImportFile"
+        />
+
+        <!-- 导出菜单 -->
+        <div class="export-wrap">
+          <button class="tool-btn" :disabled="!canExport" @click="exportMenuOpen = !exportMenuOpen">
+            <i class="ri-download-line"></i><span>导出 ▾</span>
+          </button>
+          <div v-if="exportMenuOpen" class="export-menu">
+            <div class="export-menu-title">导出格式</div>
+            <button data-format="png" @click="doExport('png')"><b>PNG 图片</b><small>高清位图，便于分享</small></button>
+            <button data-format="svg" @click="doExport('svg')"><b>SVG 矢量图</b><small>无损缩放，矢量编辑</small></button>
+            <button data-format="drawio" @click="doExport('drawio')"><b>Draw.io 文件</b><small>diagrams.net 中可编辑</small></button>
+            <button data-format="graphml" @click="doExport('graphml')"><b>GraphML 文件</b><small>yEd 等工具中可编辑</small></button>
+            <button data-format="vdx" @click="doExport('vdx')"><b>Visio VDX 文件</b><small>Visio 中可编辑</small></button>
+            <button data-format="json" @click="doExport('json')"><b>JSON 图纸备份</b><small>可重新导入本工具</small></button>
+          </div>
+        </div>
+
+        <button class="tool-btn primary" :disabled="!downloadable || !jobId || importedDoc" @click="download">
           <i class="ri-download-line"></i><span>导出 VSDX</span>
         </button>
       </div>
@@ -56,6 +85,22 @@
         </defs>
 
         <g :transform="`translate(${tx},${ty}) scale(${K * scale})`">
+          <!-- 区域框（zones） -->
+          <g v-if="model.zones && model.zones.length">
+            <g v-for="zone in model.zones" :key="'z' + zone.id">
+              <rect
+                :x="zone.x" :y="zone.y" :width="zone.w" :height="zone.h"
+                rx="0.18"
+                :fill="zone.color || 'var(--diagram-fill-soft)'"
+                fill-opacity="0.08"
+                :stroke="zone.color || 'var(--diagram-line-soft)'"
+                stroke-width="0.04"
+                stroke-dasharray="0.2 0.14"
+              />
+              <text :x="zone.x + 0.16" :y="zone.y + 0.28" class="frag-label" :fill="zone.color || 'var(--diagram-text-dim)'">{{ zone.name }}</text>
+            </g>
+          </g>
+
           <!-- 生命线（时序图） -->
           <g v-if="model.lifelines">
             <line
@@ -129,7 +174,15 @@
             @pointerdown.stop="onNodeDown(node, $event)"
             @dblclick.stop="startRename(node)"
           >
-            <template v-if="node.shape === 'textbox'"></template>
+            <template v-if="node.iconKey">
+              <svg
+                :x="node.x - node.w / 2" :y="node.y - node.h / 2"
+                :width="node.w" :height="node.h" :viewBox="node.iconViewBox"
+                preserveAspectRatio="xMidYMid meet"
+                v-html="node.iconSvg"
+              ></svg>
+            </template>
+            <template v-else-if="node.shape === 'textbox'"></template>
             <template v-else-if="node.shape === 'ellipse'">
               <ellipse
                 :cx="node.x" :cy="node.y" :rx="node.w / 2" :ry="node.h / 2"
@@ -202,7 +255,7 @@
             <text
               v-if="node.label && editingId !== node.id"
               :x="node.x"
-              :y="node.y - textOffset(node)"
+              :y="labelY(node)"
               class="node-label"
               :fill="node.text_color || textFor(node)"
               text-anchor="middle"
@@ -280,6 +333,18 @@ import {
 } from '../utils/diagramGeometry.js'
 import { downloadUrl } from '../api/client'
 import { toast } from '../utils/toast'
+import { K, normalizeDoc, docFromCanvas, docToCanvas } from '../utils/docModel.js'
+import {
+  buildJSON,
+  buildSVG,
+  buildCanvasSVG,
+  buildDrawio,
+  buildGraphML,
+  buildVDX,
+  rasterizePNG,
+} from '../utils/exporters.js'
+import { parse as parseImport } from '../utils/importers.js'
+import { saveText, saveBlob, dataUrlToBlob } from '../utils/fileSave.js'
 
 const props = defineProps({
   preview: { type: Object, default: null },
@@ -287,20 +352,22 @@ const props = defineProps({
   jobId: { type: String, default: null },
   diagramType: { type: String, default: 'flowchart' },
   downloadable: { type: Boolean, default: false },
+  title: { type: String, default: '' },
 })
 const emit = defineEmits(['update:data', 'open-result'])
 
-// 世界单位 → 像素的基础换算系数（preview 坐标约为英寸量级）
-const K = 72
 const MIN_SCALE = 0.15
 const MAX_SCALE = 5
 
 const wrapEl = ref(null)
 const svgEl = ref(null)
 const renameInput = ref(null)
+const fileInput = ref(null)
 
 const model = ref(null)
 const baseData = ref(props.data || null)
+const importedDoc = ref(null)
+const exportMenuOpen = ref(false)
 const selected = ref(null)
 const editingId = ref(null)
 const editLabel = ref('')
@@ -317,6 +384,8 @@ let drag = null
 let pan = null
 
 const hasGraph = computed(() => !!(model.value && model.value.nodes && model.value.nodes.length))
+const activeModule = computed(() => importedDoc.value?.module || props.diagramType)
+const canExport = computed(() => hasGraph.value || !!importedDoc.value)
 
 const selectedNode = computed(() => {
   if (selected.value?.type !== 'node' || !model.value) return null
@@ -427,7 +496,7 @@ function selectEdge(index, event) {
 // 按源/目标节点中心重算边折线；时序图保持消息所在行 y，只随参与者横移。
 function rerouteEdges() {
   if (!model.value) return
-  if (props.diagramType === 'sequence') {
+  if (activeModule.value === 'sequence') {
     const byId = {}
     for (const n of model.value.nodes) byId[n.id] = n
     let lastY = 1.6
@@ -597,7 +666,7 @@ function addEdge(fromId, toId) {
     source: fromId,
     target: toId,
     label: '',
-    dashed: props.diagramType === 'composition' || props.diagramType === 'component',
+    dashed: activeModule.value === 'composition' || activeModule.value === 'component',
   })
   rerouteEdges()
   selected.value = { type: 'edge', index: model.value.edges.length - 1 }
@@ -664,7 +733,7 @@ function firstLine(s) {
 
 // 把画布上的几何/标签编辑映射回各类型的语义 data，供微调/导出使用。
 function buildSemanticData() {
-  const type = props.diagramType
+  const type = activeModule.value
   const base = baseData.value || {}
   const nodes = model.value?.nodes || []
   const edges = model.value?.edges || []
@@ -763,12 +832,157 @@ function buildSemanticData() {
   return d
 }
 
+function labelY(node) {
+  if (node.iconKey || node.iconSvg) return node.y + node.h / 2 - 0.14
+  return node.y - textOffset(node)
+}
+
 function sync() {
   if (!model.value) return
+  if (importedDoc.value) {
+    syncDocFromModel()
+    return // 导入模式不写后端语义 data
+  }
   emit('update:data', buildSemanticData())
 }
 
+// 导入模式下，把画布上的编辑同步回独立文档（保留 zones 与未知字段）。
+function syncDocFromModel() {
+  if (!importedDoc.value || !model.value) return
+  const doc = importedDoc.value
+  const oldNodes = {}
+  for (const n of doc.nodes) oldNodes[n.id] = n
+  doc.nodes = model.value.nodes.map((n) => {
+    const old = oldNodes[n.id]
+    const base = old || {}
+    return {
+      ...base,
+      id: n.id,
+      type: base.type || n.type || n.shape || 'rectangle',
+      x: round2((n.x - n.w / 2) * K),
+      y: round2((n.y - n.h / 2) * K),
+      w: round2(n.w * K),
+      h: round2(n.h * K),
+      label: n.label == null ? '' : String(n.label),
+      fill: n.fill || base.fill,
+      stroke: n.border || base.stroke,
+      border: base.border == null ? (n.borderWidth || 2) : base.border,
+      fontSize: n.fontSize == null ? (base.fontSize || 12) : Number(n.fontSize),
+      textColor: n.text_color || base.textColor,
+    }
+  })
+
+  const oldEdges = {}
+  for (const e of doc.edges) oldEdges[e.id] = e
+  doc.edges = model.value.edges.map((e, i) => {
+    const old = e.id ? oldEdges[e.id] : null
+    const base = old || {}
+    const seqY = activeModule.value === 'sequence' && e.points?.length
+      ? round2(e.points[0][1] * K)
+      : (base.seqY == null ? null : Number(base.seqY))
+    return {
+      ...base,
+      id: e.id || base.id || `e_${i}_${Date.now().toString(36)}`,
+      from: e.source,
+      to: e.target,
+      label: e.label == null ? '' : String(e.label),
+      style: base.style || (e.dashed ? 'dashed' : 'solid'),
+      width: e.width == null ? (base.width || 2) : Number(e.width),
+      color: e.color || base.color || '#C9C2B4',
+      opacity: base.opacity == null ? 100 : Number(base.opacity),
+      arrow: base.arrow || 'end',
+      seqY,
+    }
+  })
+  // zones 与顶层未知字段保持不变
+  importedDoc.value = doc
+}
+
+function pickImport() {
+  fileInput.value?.click()
+}
+
+function applyImportedDoc(doc, format) {
+  importedDoc.value = doc
+  model.value = docToCanvas(doc)
+  selected.value = null
+  editingId.value = null
+  linkMode.value = false
+  linkFrom.value = null
+  tempLink.value = null
+  exportMenuOpen.value = false
+  nextTick(() => fitView())
+  toast('success', `已导入 ${String(format || '').toUpperCase()} 文件：${doc.name}`)
+}
+
+function onImportFile(event) {
+  const file = event.target?.files?.[0]
+  if (event.target) event.target.value = ''
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    try {
+      const res = parseImport(String(reader.result || ''), file.name)
+      applyImportedDoc(normalizeDoc(res.doc, activeModule.value), res.format)
+    } catch (err) {
+      toast('error', `导入失败（${file.name}）：${err?.message || err}。可导入格式：JSON / SVG / Draw.io / GraphML / Visio VDX`)
+    }
+  }
+  reader.onerror = () => toast('error', `读取文件失败：${file.name}`)
+  reader.readAsText(file, 'utf-8')
+}
+
+function getExportDoc() {
+  if (importedDoc.value) return importedDoc.value
+  return docFromCanvas(model.value, baseData.value, activeModule.value, props.title)
+}
+
+function saveBuilt(out) {
+  if (!out) throw new Error('不支持的导出格式')
+  saveText(out.filename, out.content, out.mime)
+  toast('success', `已导出：${out.filename}`)
+}
+
+function doExport(format) {
+  exportMenuOpen.value = false
+  if (!canExport.value || !model.value) {
+    toast('warning', '当前画布没有可导出的图形')
+    return
+  }
+  try {
+    const doc = getExportDoc()
+    if (format === 'png') {
+      const built = buildCanvasSVG(doc, svgEl.value, bounds())
+      rasterizePNG(built, 2, (dataUrl, err) => {
+        if (!dataUrl) { toast('error', `PNG 导出失败：${err || '未知错误'}`); return }
+        dataUrlToBlob(dataUrl).then((blob) => {
+          const name = built.filename.replace(/\.svg$/i, '.png')
+          saveBlob(name, blob)
+          toast('success', `已导出：${name}`)
+        }).catch((e) => toast('error', `PNG 导出失败：${e?.message || e}`))
+      })
+      return
+    }
+    let out
+    switch (format) {
+      case 'svg': out = buildCanvasSVG(doc, svgEl.value, bounds()); break
+      case 'json': out = buildJSON(doc); break
+      case 'drawio': out = buildDrawio(doc); break
+      case 'graphml': out = buildGraphML(doc); break
+      case 'vdx': out = buildVDX(doc); break
+      default: out = null
+    }
+    saveBuilt(out)
+  } catch (e) {
+    toast('error', `导出失败：${e?.message || e}`)
+  }
+}
+
 async function download() {
+  if (importedDoc.value) {
+    toast('info', '导入的文档不含后端任务，请使用「导出 ▾」')
+    return
+  }
   if (!props.jobId || !props.downloadable) {
     toast('warning', '当前环境无法导出 .vsdx，请在 Windows + Visio 上运行后端')
     return
@@ -803,7 +1017,9 @@ function onKeyDown(e) {
     spaceDown.value = true
     if (e.target === document.body) e.preventDefault()
   } else if (e.key === 'Escape') {
-    if (editingId.value) {
+    if (exportMenuOpen.value) {
+      exportMenuOpen.value = false
+    } else if (editingId.value) {
       cancelRename()
     } else if (linkMode.value || linkFrom.value) {
       linkMode.value = false
@@ -822,6 +1038,8 @@ watch(
   () => props.preview,
   (p) => {
     if (p) {
+      importedDoc.value = null
+      exportMenuOpen.value = false
       model.value = clonePreview(p)
       selected.value = null
       editingId.value = null
@@ -844,15 +1062,23 @@ watch(
   },
 )
 
+function onDocClick(e) {
+  if (exportMenuOpen.value && !e.target?.closest?.('.export-wrap')) {
+    exportMenuOpen.value = false
+  }
+}
+
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
+  document.addEventListener('click', onDocClick)
   if (model.value) nextTick(() => fitView())
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeyDown)
   window.removeEventListener('keyup', onKeyUp)
+  document.removeEventListener('click', onDocClick)
 })
 </script>
 
@@ -933,6 +1159,63 @@ onBeforeUnmount(() => {
 .tool-btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;
+}
+
+.export-wrap {
+  position: relative;
+}
+
+.export-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 232px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--bg-card);
+  border: 0.6px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.export-menu-title {
+  font-size: 10.5px;
+  font-weight: 750;
+  color: var(--ink-3);
+  padding: 6px 8px 4px;
+  letter-spacing: 0.5px;
+}
+
+.export-menu button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.export-menu button:hover {
+  background: rgba(var(--tech-cyan-rgb), 0.08);
+}
+
+.export-menu button b {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.export-menu button small {
+  font-size: 10.5px;
+  color: var(--ink-4);
 }
 
 .zoom-readout {
