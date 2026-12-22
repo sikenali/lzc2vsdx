@@ -258,7 +258,7 @@ function handleJob(token, job) {
     const stats = job.stats || parsed.stats || { nodes: 0, edges: 0, labels: 0 }
     const title = job.title || parsed.title || '图表'
     const data = job.data || parsed.data
-    saveSession(job.id, { ...job, diagram_type: props.selectedType, data })
+    saveSession(job.id, { ...job, diagram_type: current.type, data })
     messages.value = reduceMessage(messages.value, current.assistantId, {
       status: 'done',
       content: `已生成「${title}」：${stats.nodes} 个节点 · ${stats.edges} 条连线。\n可在中间画布拖拽、改名、增删节点与连线。`,
@@ -269,6 +269,7 @@ function handleJob(token, job) {
       jobId: job.id,
       stats,
       title,
+      diagramType: current.type,
       downloadable: !!job.downloadable,
     })
     sending.value = false
@@ -288,6 +289,7 @@ function handleJob(token, job) {
         jobId: job.id,
         stats: job.stats || parsed.stats || { nodes: 0, edges: 0, labels: 0 },
         title: job.title || parsed.title || '图表',
+        diagramType: current.type,
         downloadable: !!job.downloadable,
       })
       sending.value = false
@@ -301,12 +303,13 @@ function handleJob(token, job) {
   }
 }
 
-function watchJob(token, jobId, assistantId, parsed) {
+function watchJob(token, jobId, assistantId, parsed, type) {
   current = {
     token,
     jobId,
     assistantId,
     parsed,
+    type,
     emitted: false,
     lastStatus: 'running',
     unsub: null,
@@ -334,6 +337,7 @@ async function send() {
   }
   input.value = ''
   const token = ++runToken
+  const type = props.selectedType
   sending.value = true
 
   const userMsg = makeEntry('user', text, 'done')
@@ -343,20 +347,20 @@ async function send() {
   scrollToBottom()
 
   try {
-    const parsed = await analyzeText(props.selectedType, text, props.parseModel)
+    const parsed = await analyzeText(type, text, props.parseModel)
     if (token !== runToken) return
-    saveLastInput({ mode: 'text', diagram_type: props.selectedType, text })
+    saveLastInput({ mode: 'text', diagram_type: type, text })
     messages.value = reduceMessage(messages.value, assistantId, { content: '正在生成图形…' })
     const job = await createJob({
       mode: 'text',
-      diagram_type: props.selectedType,
+      diagram_type: type,
       data: parsed.data,
       title: parsed.title,
       stats: parsed.stats,
     })
     if (token !== runToken) return
-    saveSession(job.id, { ...job, diagram_type: props.selectedType, data: parsed.data })
-    watchJob(token, job.id, assistantId, parsed)
+    saveSession(job.id, { ...job, diagram_type: type, data: parsed.data })
+    watchJob(token, job.id, assistantId, parsed, type)
   } catch (e) {
     if (token !== runToken) return
     failMsg(assistantId, e.message)
@@ -765,14 +769,27 @@ onBeforeUnmount(() => {
 }
 
 .ai-chat-model-select {
+  appearance: none;
+  -webkit-appearance: none;
   background: transparent;
-  border: none;
+  border: 0.7px solid transparent;
+  border-radius: var(--radius-full);
   outline: none;
   cursor: pointer;
   color: var(--ink-3);
   font-size: 11px;
   font-family: var(--font-mono);
   max-width: 180px;
+  padding-right: 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 2px center;
+}
+
+.ai-chat-model-select:focus {
+  outline: none;
+  border-color: var(--tech-cyan);
+  box-shadow: 0 0 0 3px rgba(var(--tech-cyan-rgb), 0.2);
 }
 
 @media (max-width: 760px) {

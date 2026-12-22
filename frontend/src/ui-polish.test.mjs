@@ -25,7 +25,7 @@ test('toast 事件契约为 {type,message} 且 §9 顶部居中', async () => {
 
 test('各调用点使用统一 toast 助手并传类型', async () => {
   for (const f of [
-    './views/TextView.vue',
+    './components/AIChatPanel.vue',
     './views/ImageView.vue',
     './views/ResultView.vue',
     './components/settings/ThemeSettingsView.vue',
@@ -65,15 +65,15 @@ test('实底填充改用 primary-fill/on，硬编码色入 token', async () => {
 })
 
 test('生成/保存按钮不灰置 + 卡片响应式', async () => {
-  const tv = await read('./views/TextView.vue')
   const iv = await read('./views/ImageView.vue')
   const tw = await read('./components/TweakDrawer.vue')
-  assert.doesNotMatch(tv, /:disabled/)
   assert.doesNotMatch(iv, /:disabled/)
   assert.doesNotMatch(tw, /:disabled/)
   // §A.7 紧凑版单卡片：min(820px, calc(100vw-48px))
   assert.match(iv, /width:\s*min\(820px,\s*calc\(100vw\s*-\s*48px\)\)/)
-  assert.match(tv, /:focus/)   // 输入框 focus 主色边框+外发光
+  // 文本页输入区移至 AI 对话框：输入框 focus 主色边框+外发光
+  const chat = await read('./components/AIChatPanel.vue')
+  assert.match(chat, /:focus/)   // 输入框 focus 主色边框+外发光
 })
 
 test('路由懒加载 + 页脚链接', async () => {
@@ -84,8 +84,8 @@ test('路由懒加载 + 页脚链接', async () => {
 })
 
 test('model-select focus 有电光青外发光', async () => {
-  const tv = await read('./views/TextView.vue')
-  assert.match(tv, /\.model-select:focus\s*\{[\s\S]*border-color:\s*var\(--tech-cyan\)/)
+  const chat = await read('./components/AIChatPanel.vue')
+  assert.match(chat, /\.ai-chat-model-select:focus\s*\{[\s\S]*border-color:\s*var\(--tech-cyan\)/)
 })
 
 test('Nebula tokens: tech-cyan primary, Space Grotesk/JetBrains Mono fonts', async () => {

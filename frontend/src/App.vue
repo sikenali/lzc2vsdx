@@ -42,7 +42,7 @@ import { useTheme } from './stores/theme.js'
 
 const route = useRoute()
 const { theme } = useTheme()
-const isWide    = computed(() => route.name === 'result')
+const isWide    = computed(() => ['result', 'text'].includes(route.name))
 const isSidebar = computed(() => theme.layout === 'sidebar')
 // #1 桌面端（Electron）渲染自定义标题栏：优先 preload 暴露的 window.c2vsdx，
 // 兜底用 UA 检测 Electron（即使 preload 未加载也渲染，避免整条消失）

@@ -541,6 +541,13 @@ function onPortDown(node, port, e) {
 }
 
 function onCanvasDblClick(e) {
+  // 指针捕获会把 dblclick 重定向到画布容器，故这里按世界坐标命中节点再改名
+  const w = screenToWorld(e.clientX, e.clientY)
+  const node = nodeAt(w.x, w.y, null)
+  if (node) {
+    startRename(node)
+    return
+  }
   if (e.target === wrapEl.value || e.target === svgEl.value) fitView()
 }
 
