@@ -75,7 +75,7 @@ const TYPE_TO_SHAPE = {
   layer: 'layer', lane: 'lane',
 }
 
-function mapTypeToShape(type) {
+export function mapTypeToShape(type) {
   return TYPE_TO_SHAPE[type] || 'rectangle'
 }
 

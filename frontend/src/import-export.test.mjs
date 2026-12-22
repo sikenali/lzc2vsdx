@@ -1,6 +1,62 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { K, normalizeDoc, docFromCanvas, docToCanvas, safeName } from './utils/docModel.js'
+import { payloadComment, buildJSON, buildSVG, buildDrawio, buildGraphML, buildVDX } from './utils/exporters.js'
+
+const exportDoc = normalizeDoc({
+  module: 'flowchart', name: '流程',
+  nodes: [{ id: 'a', type: 'start', x: 10, y: 20, w: 120, h: 54, label: '开始', fill: '#DCFCE7', stroke: '#16A34A' },
+          { id: 'b', type: 'decision', x: 200, y: 20, w: 130, h: 78, label: '判断', fill: '#FEF3C7', stroke: '#D97706' }],
+  edges: [{ id: 'e1', from: 'a', to: 'b', label: '是', width: 2, color: '#475569' }],
+  zones: [{ id: 'z1', name: '区域', scope: 'lan', x: 0, y: 0, w: 400, h: 200, color: '#16A34A' }],
+}, 'flowchart')
+
+test('payloadComment 为合法 TUOPU-DOC 注释且可解码还原', () => {
+  const s = payloadComment(exportDoc)
+  const m = /<!--\s*TUOPU-DOC:([A-Za-z0-9+/=\s]+?)\s*-->/.exec(s)
+  assert.ok(m, '应含 TUOPU-DOC 注释')
+  const back = JSON.parse(Buffer.from(m[1], 'base64').toString('utf8'))
+  assert.equal(back.module, 'flowchart')
+  assert.equal(back.nodes.length, 2)
+})
+
+test('buildJSON 输出可解析且含 zones', () => {
+  const out = buildJSON(exportDoc)
+  assert.match(out.filename, /\.json$/)
+  const parsed = JSON.parse(out.content)
+  assert.equal(parsed.nodes.length, 2)
+  assert.equal(parsed.zones.length, 1)
+})
+
+test('buildSVG 含 payload 注释与节点标签', () => {
+  const out = buildSVG(exportDoc)
+  assert.match(out.content, /TUOPU-DOC:/)
+  assert.match(out.content, /开始/)
+  assert.match(out.content, /<svg/)
+})
+
+test('buildDrawio 含 mxfile/vertex/edge', () => {
+  const out = buildDrawio(exportDoc)
+  assert.match(out.content, /<mxfile/)
+  assert.match(out.content, /vertex="1"/)
+  assert.match(out.content, /edge="1"/)
+  assert.match(out.content, /source="a"/)
+})
+
+test('buildGraphML 含 graphml/node/edge', () => {
+  const out = buildGraphML(exportDoc)
+  assert.match(out.content, /<graphml/)
+  assert.match(out.content, /<node id="a"/)
+  assert.match(out.content, /<edge id="e1"/)
+})
+
+test('buildVDX 含 VisioDocument/Page/Shape', () => {
+  const out = buildVDX(exportDoc)
+  assert.match(out.content, /<VisioDocument/)
+  assert.match(out.content, /<Page /)
+  assert.match(out.content, /<Shape ID=/)
+})
+
 
 test('K 为 72', () => assert.equal(K, 72))
 
