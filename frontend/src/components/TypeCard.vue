@@ -1,7 +1,13 @@
 <template>
   <button class="type-card" :class="{ active }" @click="$emit('select', item.key)">
     <span class="type-icon" :style="{ background: active ? 'var(--primary)' : item.iconBg }">
-      <i :class="item.icon" :style="{ color: active ? 'var(--primary-on)' : item.iconColor }"></i>
+      <span
+        v-if="item.svg"
+        class="type-svg"
+        :style="{ color: active ? 'var(--primary-on)' : item.iconColor }"
+        v-html="item.svg"
+      ></span>
+      <i v-else :class="item.icon" :style="{ color: active ? 'var(--primary-on)' : item.iconColor }"></i>
     </span>
     <span class="type-texts">
       <span class="type-title">{{ item.title }}</span>
@@ -58,6 +64,20 @@ defineEmits(['select'])
   justify-content: center;
   flex: none;
   font-size: 19px;
+}
+
+.type-svg {
+  width: 21px;
+  height: 21px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.type-svg :deep(svg) {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .type-texts {
