@@ -1,0 +1,177 @@
+// canvasSession.js - 画布会话控制器：撤销重做 / 剪贴板 / 删除 / 吸附。
+// 纯模块：模型通过 getModel() 取得（可为 Vue ref，也可为测试用的 { value } 对象），
+// 不依赖 Vue。坐标单位与画布一致（世界坐标，K = 72 像素/单位）。
+
+export const K = 72
+const OFFSET = 16 / K // 复制/粘贴平移：16 像素
+
+function clone(v) {
+  return JSON.parse(JSON.stringify(v))
+}
+
+function randId() {
+  return Math.random().toString(36).slice(2, 8)
+}
+
+// 深拷贝节点（id 重映射为 n_<rand>），平移 16/K。
+function remapNodes(nodes) {
+  return (nodes || []).map((n) => ({ ...clone(n), id: `n_${randId()}`, x: n.x + OFFSET, y: n.y + OFFSET }))
+}
+
+// 深拷贝边：source/target 经 idMap 重映射（未在 map 中的保持原值），
+// points 平移 16/K；仅保留两端都在 nodeIds 中的边。
+function remapEdges(edges, idMap, nodeIds) {
+  const items = []
+  for (const e of edges || []) {
+    if (nodeIds && (!nodeIds.has(e.source) || !nodeIds.has(e.target))) continue
+    const next = clone(e)
+    next.id = `e_${randId()}`
+    if (idMap.has(e.source)) next.source = idMap.get(e.source)
+    if (idMap.has(e.target)) next.target = idMap.get(e.target)
+    if (Array.isArray(next.points)) next.points = next.points.map((p) => [p[0] + OFFSET, p[1] + OFFSET])
+    items.push(next)
+  }
+  return items
+}
+
+// 纯函数：深拷贝 items，重映射 id（n_<rand>），并整体平移 (offset, offset)。
+export function remapIds(items, offset = 0) {
+  return (items || []).map((item) => ({
+    ...clone(item),
+    id: `n_${randId()}`,
+    x: item.x + offset,
+    y: item.y + offset,
+  }))
+}
+
+export function createSession(getModel, { snap = true } = {}) {
+  const grid = 10 / K
+  const undoStack = []
+  const redoStack = []
+  let snapOn = snap
+  let clipboard = null
+
+  function model() {
+    return getModel() || null
+  }
+
+  // 快照：只含可撤销字段；缺省用空数组，lifelines 保持 null/数组原样。
+  function snapshot(m) {
+    return {
+      nodes: clone(m.nodes || []),
+      edges: clone(m.edges || []),
+      zones: clone(m.zones || []),
+      lifelines: clone(m.lifelines === undefined ? null : m.lifelines),
+      fragments: clone(m.fragments || []),
+    }
+  }
+
+  // 把快照写回模型，保留 module/width/height 等其余字段。
+  function restore(m, snap) {
+    m.nodes = snap.nodes
+    m.edges = snap.edges
+    m.zones = snap.zones
+    m.lifelines = snap.lifelines
+    m.fragments = snap.fragments
+  }
+
+  function pushUndo() {
+    const m = model()
+    if (!m) return
+    undoStack.push(snapshot(m))
+    redoStack.length = 0
+  }
+
+  function undo() {
+    const m = model()
+    if (!m || !undoStack.length) return
+    redoStack.push(snapshot(m))
+    restore(m, undoStack.pop())
+  }
+
+  function redo() {
+    const m = model()
+    if (!m || !redoStack.length) return
+    undoStack.push(snapshot(m))
+    restore(m, redoStack.pop())
+  }
+
+  // 复制选中节点与相连边；返回新节点选择，无选中返回 null。
+  function duplicate(selection) {
+    const m = model()
+    if (!m || !selection || selection.type !== 'node') return null
+    const node = (m.nodes || []).find((n) => n.id === selection.id)
+    if (!node) return null
+    const nodes = remapNodes([node])
+    const idMap = new Map([[node.id, nodes[0].id]])
+    const valid = new Set([...((m.nodes || []).map((n) => n.id)), nodes[0].id])
+    const edges = remapEdges(m.edges, idMap, valid)
+    m.nodes = [...(m.nodes || []), ...nodes]
+    if (edges.length) m.edges = [...(m.edges || []), ...edges]
+    return { type: 'node', id: nodes[0].id }
+  }
+
+  // 复制选中节点与相连边到剪贴板；无选中返回 false。
+  function copy(selection) {
+    const m = model()
+    if (!m || !selection || selection.type !== 'node') return false
+    const node = (m.nodes || []).find((n) => n.id === selection.id)
+    if (!node) return false
+    const valid = new Set((m.nodes || []).map((n) => n.id))
+    const copyId = `n_${randId()}`
+    const idMap = new Map([[node.id, copyId]])
+    const edges = remapEdges(m.edges, idMap, valid)
+      .filter((e) => e.source === copyId || e.target === copyId)
+    clipboard = { nodes: [{ ...clone(node), id: copyId }], edges }
+    return true
+  }
+
+  // 粘贴剪贴板内容：节点以 point 为锚点落位（偏移 16/K），边随之平移；
+  // 返回 { nodes, edges }，剪贴板为空返回 null。
+  function paste(point) {
+    const m = model()
+    if (!m || !clipboard) return null
+    const px = Number(point && point.x) || 0
+    const py = Number(point && point.y) || 0
+    const nodes = clipboard.nodes.map((n) => ({
+      ...clone(n),
+      id: `n_${randId()}`,
+      x: px + OFFSET,
+      y: py + OFFSET,
+    }))
+    const idMap = new Map(clipboard.nodes.map((n, i) => [n.id, nodes[i].id]))
+    const valid = new Set([...clipboard.nodes.map((n) => n.id), ...(m.nodes || []).map((n) => n.id)])
+    const edges = remapEdges(clipboard.edges, idMap, valid)
+    m.nodes = [...(m.nodes || []), ...nodes]
+    if (edges.length) m.edges = [...(m.edges || []), ...edges]
+    return { nodes, edges }
+  }
+
+  // 删除节点（连带相连边与生命线）或按索引删除边。
+  function deleteSelection(selection) {
+    const m = model()
+    if (!m || !selection) return
+    if (selection.type === 'node') {
+      m.nodes = (m.nodes || []).filter((n) => n.id !== selection.id)
+      m.edges = (m.edges || []).filter((e) => e.source !== selection.id && e.target !== selection.id)
+      if (Array.isArray(m.lifelines)) m.lifelines = m.lifelines.filter((l) => l.id !== selection.id)
+    } else if (selection.type === 'edge' && selection.index != null) {
+      m.edges = (m.edges || []).filter((_, i) => i !== selection.index)
+    }
+  }
+
+  function snapValue(v) {
+    if (!snapOn) return v
+    return Math.round(v / grid) * grid
+  }
+
+  return {
+    pushUndo, undo, redo,
+    get canUndo() { return undoStack.length > 0 },
+    get canRedo() { return redoStack.length > 0 },
+    duplicate, copy, paste, deleteSelection,
+    snapValue,
+    setSnap(on) { snapOn = !!on },
+    getSnap() { return snapOn },
+  }
+}
