@@ -26,6 +26,39 @@ test('TextView 传 title 给画布；main.js 有扩展名过滤器映射', async
   }
 })
 
+test('画布接入路由/会话/徽章/右键菜单/快捷键', async () => {
+  const c = await read('./components/DiagramCanvas.vue')
+  // 路由引擎接入
+  assert.match(c, /routeAllEdges/)
+  assert.match(c, /isTopologyShape/)
+  assert.match(c, /diagramRouting/)
+  // 会话控制器
+  assert.match(c, /canvasSession/)
+  assert.match(c, /pushUndo/)
+  assert.match(c, /\.undo\(\)/)
+  assert.match(c, /\.redo\(\)/)
+  // 徽章
+  assert.match(c, /diagramMeta/)
+  assert.match(c, /scope\(/);
+  assert.match(c, /domain\(/)
+  // path 优先渲染
+  assert.match(c, /:d="edge\.d"/)
+  assert.match(c, /<path[^>]*edge-hit/)
+  // 右键菜单：绑定在节点命中区上（空白不弹）
+  assert.match(c, /contextmenu|onContextMenu/)
+  assert.match(c, /closest\(['"]\.node['"]\)/)
+  assert.match(c, /重命名/)
+  assert.match(c, /复制/)
+  assert.match(c, /粘贴/)
+  assert.match(c, /重复|duplicate/)
+  // 快捷键
+  assert.match(c, /'z'|'y'|'c'|'v'|'d'/)
+  // 吸附
+  assert.match(c, /snapValue|setSnap|吸附/)
+  // 交叉避让
+  assert.match(c, /avoidOn|交叉避让/)
+})
+
 // 评审修复：bounds 覆盖 zones/边/生命线；时序生命线随拖拽重算；样式字段绑定；稳定边 id。
 test('画布修复接线：bounds、生命线重算、样式绑定、稳定边 id、图标底色', async () => {
   const c = await read('./components/DiagramCanvas.vue')

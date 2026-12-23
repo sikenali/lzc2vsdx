@@ -13,6 +13,20 @@
         </button>
       </div>
       <div class="toolbar-group">
+        <button class="tool-btn" :disabled="!hasGraph || !canUndo" title="撤销（Ctrl+Z）" @click="undo">
+          <i class="ri-arrow-go-back-line"></i><span>撤销</span>
+        </button>
+        <button class="tool-btn" :disabled="!hasGraph || !canRedo" title="重做（Ctrl+Y / Ctrl+Shift+Z）" @click="redo">
+          <i class="ri-arrow-go-forward-line"></i><span>重做</span>
+        </button>
+        <button class="tool-btn" :class="{ active: snapOn }" :disabled="!hasGraph" title="吸附到网格" @click="toggleSnap">
+          <i class="ri-magnet-line"></i><span>吸附</span>
+        </button>
+        <button class="tool-btn" :class="{ active: avoidToggle }" :disabled="!hasGraph" title="交叉避让（拓扑设备连线跳线）" @click="toggleAvoid">
+          <i class="ri-route-line"></i><span>交叉避让</span>
+        </button>
+      </div>
+      <div class="toolbar-group">
         <span class="zoom-readout">{{ Math.round(scale * 100) }}%</span>
         <button class="tool-btn" :disabled="!hasGraph" @click="fitView">
           <i class="ri-focus-3-line"></i><span>适应</span>
@@ -65,6 +79,7 @@
       @pointerup="onCanvasUp"
       @pointercancel="onCanvasUp"
       @dblclick="onCanvasDblClick"
+      @contextmenu="onCanvasContextMenu"
     >
       <div v-if="!hasGraph" class="canvas-empty">
         <i class="ri-artboard-2-line"></i>
@@ -131,14 +146,34 @@
             <text :x="frag.x1 + 0.15" :y="frag.y1 + 0.22" class="frag-label">{{ frag.label || frag.type }}</text>
           </g>
 
-          <!-- 边 -->
+          <!-- 边：优先按路由引擎输出的 edge.d 绘制，无 d 回落折线 -->
           <g v-for="(edge, i) in model.edges" :key="'e' + i" class="edge-group">
-            <polyline
-              :points="pointsAttr(edge)"
+            <path
+              v-if="edge.d"
+              :d="edge.d"
               class="edge-hit"
               @pointerdown.stop="selectEdge(i, $event)"
             />
             <polyline
+              v-else
+              :points="pointsAttr(edge)"
+              class="edge-hit"
+              @pointerdown.stop="selectEdge(i, $event)"
+            />
+            <path
+              v-if="edge.d"
+              :d="edge.d"
+              class="edge-line"
+              fill="none"
+              :stroke="isEdgeSelected(i) ? 'var(--tech-cyan)' : (edge.color || (edge.dashed ? 'var(--diagram-line-soft)' : 'var(--diagram-line)'))"
+              :stroke-width="edge.width ? edge.width / 72 : 0.04"
+              :stroke-dasharray="edge.dashed ? '0.14 0.12' : ''"
+              :opacity="edge.opacity != null ? edge.opacity / 100 : 1"
+              :marker-end="edge.arrow === 'start' || edge.arrow === 'none' ? '' : 'url(#canvas-arrow)'"
+              :marker-start="edge.arrow === 'end' || edge.arrow === 'none' ? '' : 'url(#canvas-arrow)'"
+            />
+            <polyline
+              v-else
               :points="pointsAttr(edge)"
               class="edge-line"
               fill="none"
@@ -172,7 +207,8 @@
           <g
             v-for="node in model.nodes"
             :key="node.id"
-            class="node-group"
+            class="node-group node"
+            :data-node-id="node.id"
             @pointerdown.stop="onNodeDown(node, $event)"
             @dblclick.stop="startRename(node)"
           >
@@ -294,6 +330,35 @@
               fill="transparent"
             />
 
+            <!-- 节点徽章：scope/domain 任意模块；layer 仅架构图（pointer-events:none） -->
+            <g
+              v-if="badgesFor(node).length"
+              class="node-badges"
+              :transform="`translate(${node.x + node.w / 2}, ${node.y - node.h / 2})`"
+            >
+              <g
+                v-for="(b, bi) in badgesFor(node)"
+                :key="b.key"
+                :transform="`translate(${-badgeWidth(b)}, ${0.05 + bi * 0.24})`"
+              >
+                <rect
+                  :width="badgeWidth(b)"
+                  height="0.2"
+                  rx="0.1"
+                  :fill="b.bg"
+                  :stroke="b.color"
+                  stroke-width="0.012"
+                />
+                <text
+                  :x="badgeWidth(b) / 2"
+                  y="0.145"
+                  class="badge-label"
+                  :fill="b.color"
+                  text-anchor="middle"
+                >{{ b.text }}</text>
+              </g>
+            </g>
+
           </g>
 
           <!-- 端口置于最上层，避免被相邻/重叠节点遮挡 -->
@@ -323,6 +388,21 @@
         @blur="commitRename"
         @pointerdown.stop
       />
+
+      <!-- 节点右键菜单：仅节点命中区右键弹出（空白处不弹） -->
+      <div
+        v-if="menu"
+        class="node-menu"
+        :style="{ left: menu.x + 'px', top: menu.y + 'px' }"
+        @pointerdown.stop
+        @contextmenu.prevent
+      >
+        <button @click="menuRename"><i class="ri-edit-line"></i><span>重命名</span></button>
+        <button @click="menuCopy"><i class="ri-file-copy-line"></i><span>复制</span></button>
+        <button @click="menuPaste"><i class="ri-clipboard-line"></i><span>粘贴</span></button>
+        <button @click="menuDuplicate"><i class="ri-file-copy-2-line"></i><span>重复</span></button>
+        <button class="danger" @click="menuDelete"><i class="ri-delete-bin-line"></i><span>删除</span></button>
+      </div>
     </div>
   </div>
 </template>
@@ -340,11 +420,14 @@ import {
   fillFor,
   borderFor,
   textFor,
-  recomputeEdges,
 } from '../utils/diagramGeometry.js'
 import { downloadUrl } from '../api/client'
 import { toast } from '../utils/toast'
 import { K, normalizeDoc, docFromCanvas, docToCanvas } from '../utils/docModel.js'
+import { routeAllEdges } from '../utils/diagramRouting.js'
+import { isTopologyShape } from './shapeLibrary.js'
+import { createSession } from '../utils/canvasSession.js'
+import { scope, domain } from '../utils/diagramMeta.js'
 import {
   buildJSON,
   buildSVG,
@@ -391,8 +474,68 @@ const tx = ref(0)
 const ty = ref(0)
 const scale = ref(1)
 
+const snapOn = ref(true)
+const avoidToggle = ref(true)
+const menu = ref(null)
+const clipboardHas = ref(false)
+const historyVersion = ref(0)
+
 let drag = null
 let pan = null
+
+// 会话控制器（纯模块）：撤销/重做、剪贴板、删除、吸附；操作 model.value。
+let session = createSession(() => model.value, { snap: snapOn.value, K })
+
+const canUndo = computed(() => { void historyVersion.value; return session.canUndo })
+const canRedo = computed(() => { void historyVersion.value; return session.canRedo })
+
+// 切换/导入模型时重建会话，避免旧文档的撤销快照污染新模型。
+function resetSession() {
+  session = createSession(() => model.value, { snap: snapOn.value, K })
+  clipboardHas.value = false
+  menu.value = null
+  historyVersion.value++
+}
+
+function pushUndo() {
+  session.pushUndo()
+  historyVersion.value++
+}
+
+function undo() {
+  if (!session.canUndo) return
+  session.undo()
+  historyVersion.value++
+  selected.value = null
+  rerouteEdges()
+  sync()
+}
+
+function redo() {
+  if (!session.canRedo) return
+  session.redo()
+  historyVersion.value++
+  selected.value = null
+  rerouteEdges()
+  sync()
+}
+
+function toggleSnap() {
+  snapOn.value = !snapOn.value
+  session.setSnap(snapOn.value)
+}
+
+// 交叉避让总开关：与拓扑设备判定取与（spec 5.5）。
+const hasTopology = computed(() => (model.value?.nodes || []).some((n) => isTopologyShape(n.iconKey || n.type)))
+
+function avoidOn() {
+  return avoidToggle.value && hasTopology.value
+}
+
+function toggleAvoid() {
+  avoidToggle.value = !avoidToggle.value
+  rerouteEdges()
+}
 
 const hasGraph = computed(() => !!(model.value && model.value.nodes && model.value.nodes.length))
 const activeModule = computed(() => importedDoc.value?.module || props.diagramType)
@@ -537,7 +680,8 @@ function rerouteEdges() {
       })
     }
   } else {
-    model.value.edges = recomputeEdges(model.value.nodes, model.value.edges)
+    // 非时序：交给路由引擎（curve/orthogonal/straight + 跨线跳线），K 取全局 72。
+    model.value.edges = routeAllEdges(model.value.nodes, model.value.edges, { avoid: avoidOn() })
   }
 }
 
@@ -572,8 +716,9 @@ function onCanvasMove(e) {
     const node = model.value?.nodes.find((n) => n.id === drag.id)
     if (node) {
       const w = screenToWorld(e.clientX, e.clientY)
-      node.x = w.x - drag.offX
-      node.y = w.y - drag.offY
+      if (!drag.moved) pushUndo()
+      node.x = round2(session.snapValue(w.x - drag.offX))
+      node.y = round2(session.snapValue(w.y - drag.offY))
       drag.moved = true
       rerouteEdges()
     }
@@ -601,7 +746,7 @@ function onCanvasUp(e) {
     tempLink.value = null
     const w = screenToWorld(e.clientX, e.clientY)
     const target = nodeAt(w.x, w.y, t.fromId)
-    if (target) addEdge(t.fromId, target.id)
+    if (target) addEdge(t.fromId, target.id, t.fromPort)
   }
 }
 
@@ -640,7 +785,7 @@ function onPortDown(node, port, e) {
   if (e.button !== 0) return
   e.preventDefault()
   selectNode(node.id)
-  tempLink.value = { fromId: node.id, x1: port.x, y1: port.y, x2: port.x, y2: port.y }
+  tempLink.value = { fromId: node.id, fromPort: port.name, x1: port.x, y1: port.y, x2: port.x, y2: port.y }
   wrapEl.value?.setPointerCapture?.(e.pointerId)
 }
 
@@ -675,11 +820,12 @@ function addNode() {
   if (!model.value) return
   const center = viewportCenterWorld()
   const id = `n_${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`
+  pushUndo()
   const node = {
     id,
     label: '新节点',
-    x: round2(center.x),
-    y: round2(center.y),
+    x: round2(session.snapValue(center.x)),
+    y: round2(session.snapValue(center.y)),
     w: 1.4,
     h: 0.6,
     shape: 'rectangle',
@@ -698,13 +844,18 @@ function addNode() {
   sync()
 }
 
-function addEdge(fromId, toId) {
+function addEdge(fromId, toId, fromPort) {
   if (!model.value) return
+  pushUndo()
   model.value.edges.push({
     source: fromId,
     target: toId,
     label: '',
     dashed: activeModule.value === 'composition' || activeModule.value === 'component',
+    route: 'curve',
+    fromPort: fromPort || null,
+    toPort: null,
+    avoid: avoidOn(),
   })
   rerouteEdges()
   selected.value = { type: 'edge', index: model.value.edges.length - 1 }
@@ -713,18 +864,106 @@ function addEdge(fromId, toId) {
 
 function deleteSelected() {
   if (!model.value || !selected.value) return
-  const sel = selected.value
-  if (sel.type === 'node') {
-    model.value.nodes = model.value.nodes.filter((n) => n.id !== sel.id)
-    model.value.edges = model.value.edges.filter((e) => e.source !== sel.id && e.target !== sel.id)
-    if (model.value.lifelines) {
-      model.value.lifelines = model.value.lifelines.filter((l) => l.id !== sel.id)
-    }
-  } else if (sel.type === 'edge') {
-    model.value.edges.splice(sel.index, 1)
-  }
+  pushUndo()
+  session.deleteSelection(selected.value)
   selected.value = null
   sync()
+}
+
+// 复制选中节点（含相连边）到剪贴板。
+function copySelection() {
+  if (!selected.value || selected.value.type !== 'node') return
+  clipboardHas.value = session.copy(selected.value)
+}
+
+// 粘贴到 point（世界坐标，会话内部再偏移 16/K）；空剪贴板不产生撤销记录。
+function pasteAt(point) {
+  if (!clipboardHas.value) return
+  pushUndo()
+  const out = session.paste(point)
+  if (!out) return
+  selected.value = { type: 'node', id: out.nodes[0].id }
+  rerouteEdges()
+  sync()
+}
+
+// 重复选中节点（偏移 16/K，含相连边）。
+function duplicateSelection() {
+  if (!selected.value || selected.value.type !== 'node') return
+  pushUndo()
+  const sel = session.duplicate(selected.value)
+  if (!sel) return
+  selected.value = sel
+  rerouteEdges()
+  sync()
+}
+
+// 右键菜单：仅节点命中区弹出（空白处不弹）；菜单坐标相对画布容器。
+function onCanvasContextMenu(e) {
+  const el = e.target
+  const hit = el && typeof el.closest === 'function' ? el.closest('.node') : null
+  if (!hit) {
+    menu.value = null
+    return
+  }
+  e.preventDefault()
+  const id = hit.getAttribute('data-node-id')
+  if (!id) return
+  selectNode(id)
+  const rect = wrapEl.value?.getBoundingClientRect() || { left: 0, top: 0 }
+  const w = screenToWorld(e.clientX, e.clientY)
+  menu.value = { x: e.clientX - rect.left, y: e.clientY - rect.top, wx: w.x, wy: w.y, nodeId: id }
+}
+
+function menuNode() {
+  const id = menu.value?.nodeId
+  return id ? model.value?.nodes.find((n) => n.id === id) || null : null
+}
+
+function menuRename() {
+  const node = menuNode()
+  menu.value = null
+  if (node) startRename(node)
+}
+
+function menuCopy() {
+  menu.value = null
+  copySelection()
+}
+
+function menuPaste() {
+  const point = menu.value ? { x: menu.value.wx, y: menu.value.wy } : viewportCenterWorld()
+  menu.value = null
+  pasteAt(point)
+}
+
+function menuDuplicate() {
+  menu.value = null
+  duplicateSelection()
+}
+
+function menuDelete() {
+  menu.value = null
+  deleteSelected()
+}
+
+// 节点徽章：scope/domain 任意模块；layer 仅架构图（docToCanvas 对所有模块透传 layer）。
+function badgesFor(node) {
+  const out = []
+  const s = scope(node.scope)
+  if (s) out.push({ key: 'scope', text: s.short, color: s.color, bg: s.bg })
+  const d = domain(node.domain)
+  if (d) out.push({ key: 'domain', text: d.short, color: d.color, bg: d.bg })
+  if (activeModule.value === 'architecture' && node.layer) {
+    out.push({ key: 'layer', text: String(node.layer), color: '#475569', bg: '#F1F5F9' })
+  }
+  return out
+}
+
+function badgeWidth(b) {
+  let w = 0.16
+  for (const ch of String(b.text || '')) w += ch.charCodeAt(0) > 255 ? 0.15 : 0.08
+  return w
 }
 
 function startRename(node) {
@@ -747,7 +986,11 @@ function commitRename() {
     const val = editLabel.value.trim()
     if (val) {
       const rest = String(node.label || '').split('\n').slice(1)
-      node.label = [val, ...rest].join('\n')
+      const next = [val, ...rest].join('\n')
+      if (next !== node.label) {
+        pushUndo()
+        node.label = next
+      }
     }
   }
   editingId.value = null
@@ -943,6 +1186,10 @@ function syncDocFromModel() {
       color: e.color || base.color || '#C9C2B4',
       opacity: base.opacity == null ? 100 : Number(base.opacity),
       arrow: base.arrow || 'end',
+      route: e.route || base.route || 'curve',
+      fromPort: e.fromPort || null,
+      toPort: e.toPort || null,
+      avoid: e.avoid !== false,
       seqY,
     }
   })
@@ -957,6 +1204,7 @@ function pickImport() {
 function applyImportedDoc(doc, format) {
   importedDoc.value = doc
   model.value = docToCanvas(doc)
+  resetSession()
   selected.value = null
   editingId.value = null
   linkMode.value = false
@@ -1068,8 +1316,14 @@ function onKeyDown(e) {
   if (e.code === 'Space' && !isTypingTarget(e.target)) {
     spaceDown.value = true
     if (e.target === document.body) e.preventDefault()
-  } else if (e.key === 'Escape') {
-    if (exportMenuOpen.value) {
+    return
+  }
+  // 输入框/可编辑区域聚焦时全部快捷键短路。
+  if (isTypingTarget(e.target)) return
+  if (e.key === 'Escape') {
+    if (menu.value) {
+      menu.value = null
+    } else if (exportMenuOpen.value) {
       exportMenuOpen.value = false
     } else if (editingId.value) {
       cancelRename()
@@ -1079,6 +1333,46 @@ function onKeyDown(e) {
     } else {
       selected.value = null
     }
+    return
+  }
+  const mod = e.ctrlKey || e.metaKey
+  const key = String(e.key || '').toLowerCase()
+  if (mod && key === 'z') {
+    e.preventDefault()
+    if (e.shiftKey) redo()
+    else undo()
+    return
+  }
+  if (mod && key === 'y') {
+    e.preventDefault()
+    redo()
+    return
+  }
+  if (mod && key === 'c') {
+    e.preventDefault()
+    copySelection()
+    return
+  }
+  if (mod && key === 'v') {
+    e.preventDefault()
+    pasteAt(viewportCenterWorld())
+    return
+  }
+  if (mod && key === 'd') {
+    e.preventDefault()
+    duplicateSelection()
+    return
+  }
+  if (key === 'delete' || key === 'backspace') {
+    if (!selected.value) return
+    e.preventDefault()
+    deleteSelected()
+    return
+  }
+  if (key === 'f2' || key === 'enter') {
+    if (!selectedNode.value) return
+    e.preventDefault()
+    startRename(selectedNode.value)
   }
 }
 
@@ -1093,6 +1387,7 @@ watch(
       importedDoc.value = null
       exportMenuOpen.value = false
       model.value = clonePreview(p)
+      resetSession()
       selected.value = null
       editingId.value = null
       linkMode.value = false
@@ -1101,6 +1396,7 @@ watch(
       nextTick(() => fitView())
     } else {
       model.value = null
+      resetSession()
       selected.value = null
     }
   },
@@ -1117,6 +1413,9 @@ watch(
 function onDocClick(e) {
   if (exportMenuOpen.value && !e.target?.closest?.('.export-wrap')) {
     exportMenuOpen.value = false
+  }
+  if (menu.value && !e.target?.closest?.('.node-menu')) {
+    menu.value = null
   }
 }
 
@@ -1420,6 +1719,61 @@ onBeforeUnmount(() => {
   stroke-width: 0.03;
   stroke-dasharray: 0.12 0.08;
   pointer-events: none;
+}
+
+.node-badges {
+  pointer-events: none;
+}
+
+.badge-label {
+  font-family: var(--font);
+  font-size: 0.12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.node-menu {
+  position: absolute;
+  z-index: 30;
+  min-width: 132px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--bg-card);
+  border: 0.6px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+}
+
+.node-menu button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.node-menu button i {
+  font-size: 14px;
+  color: var(--ink-4);
+}
+
+.node-menu button:hover {
+  background: rgba(var(--tech-cyan-rgb), 0.08);
+  color: var(--tech-cyan);
+}
+
+.node-menu button.danger:hover {
+  background: rgba(220, 38, 38, 0.08);
+  color: #DC2626;
 }
 
 .rename-input {

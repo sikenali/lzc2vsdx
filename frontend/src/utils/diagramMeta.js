@@ -14,9 +14,9 @@ export const DOMAINS = {
 }
 
 export function scope(key) {
-  return SCOPES[key] || null
+  return Object.hasOwn(SCOPES, key) ? SCOPES[key] : null
 }
 
 export function domain(key) {
-  return DOMAINS[key] || null
+  return Object.hasOwn(DOMAINS, key) ? DOMAINS[key] : null
 }
