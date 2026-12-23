@@ -204,6 +204,7 @@ export function docFromCanvas(model, baseData, diagramType, title) {
       fontSize: n.fontSize == null ? 12 : Number(n.fontSize),
       textColor: resolveColor(n.text_color || n.textColor, PALETTE['--diagram-text']),
       scope: n.scope || null, domain: n.domain || null,
+      layer: module === 'architecture' ? (n.layer || null) : null,
     }
   })
 
@@ -217,6 +218,9 @@ export function docFromCanvas(model, baseData, diagramType, title) {
     opacity: e.opacity == null ? 100 : Number(e.opacity),
     arrow: e.arrow || 'end',
     route: e.route || 'curve',
+    fromPort: e.fromPort || null,
+    toPort: e.toPort || null,
+    avoid: e.avoid !== false,
     seqY: (module === 'sequence' && e.points && e.points.length) ? num(e.points[0][1] * K) : null,
   }))
 
@@ -248,6 +252,9 @@ export function docToCanvas(doc) {
       fontSize: n.fontSize == null ? 12 : Number(n.fontSize),
       text_color: resolveColor(n.textColor, PALETTE['--diagram-text']),
       type: n.type,
+      scope: n.scope || null,
+      domain: n.domain || null,
+      layer: n.layer || null,
       iconKey: prepared ? n.type : null,
       iconSvg: prepared ? prepared.inner : null,
       iconViewBox: prepared ? prepared.viewBox : null,
@@ -266,6 +273,10 @@ export function docToCanvas(doc) {
       color: resolveColor(e.color, PALETTE['--diagram-line']),
       opacity: e.opacity == null ? 100 : Number(e.opacity),
       arrow: e.arrow || 'end',
+      route: e.route || 'curve',
+      fromPort: e.fromPort || null,
+      toPort: e.toPort || null,
+      avoid: e.avoid !== false,
       docEdge: e, // 保留原始字段便于再次导出
     }))
 

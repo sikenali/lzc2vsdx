@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { K, normalizeDoc, docFromCanvas, docToCanvas, safeName } from './utils/docModel.js'
 import { payloadComment, buildJSON, buildSVG, buildDrawio, buildGraphML, buildVDX } from './utils/exporters.js'
 import { parse, sniff, encodePayload } from './utils/importers.js'
+import { scope, domain } from './utils/diagramMeta.js'
 
 const exportDoc = normalizeDoc({
   module: 'flowchart', name: '流程',
@@ -224,4 +225,39 @@ test('buildSVG 不双重平移，且转义颜色属性', () => {
   assert.doesNotMatch(out.content, /" onload=/)
   // 节点体坐标不重复（只出现一次该 rect）
   assert.equal((out.content.match(/<rect x="10" y="20" width="120" height="54"/g) || []).length, 1)
+})
+
+test('diagramMeta scope/domain 命中与未命中', () => {
+  assert.equal(scope('lan').short, 'LAN')
+  assert.equal(domain('wifi').short, 'WiFi')
+  assert.equal(scope('nope'), null)
+})
+test('docFromCanvas 节点写 scope/domain/layer，边写 route/fromPort/toPort/avoid', () => {
+  const model = {
+    nodes: [{ id: 'a', shape: 'rectangle', x: 0, y: 0, w: 1, h: 0.6, label: 'A', scope: 'lan', domain: 'public', layer: '接入层' }],
+    edges: [{ id: 'e1', source: 'a', target: 'a', route: 'orthogonal', fromPort: 'right', toPort: 'left', avoid: true, label: '' }],
+  }
+  const doc = docFromCanvas(model, {}, 'architecture', 't')
+  assert.equal(doc.nodes[0].scope, 'lan')
+  assert.equal(doc.nodes[0].domain, 'public')
+  assert.equal(doc.nodes[0].layer, '接入层')
+  assert.equal(doc.edges[0].route, 'orthogonal')
+  assert.equal(doc.edges[0].fromPort, 'right')
+  assert.equal(doc.edges[0].toPort, 'left')
+  assert.equal(doc.edges[0].avoid, true)
+})
+test('docFromCanvas 非架构图 layer 写 null', () => {
+  const model = { nodes: [{ id: 'a', shape: 'rectangle', x: 0, y: 0, w: 1, h: 0.6, label: 'A', layer: '接入层' }], edges: [] }
+  const doc = docFromCanvas(model, {}, 'flowchart', 't')
+  assert.equal(doc.nodes[0].layer, null)
+})
+test('docToCanvas 节点带 scope/domain/layer，边带 route/fromPort/toPort/avoid', () => {
+  const doc = { module: 'flowchart', nodes: [{ id: 'a', type: 'rectangle', x: 0, y: 0, w: 100, h: 43, label: 'A', scope: 'wan', domain: 'private', layer: '核心' }], edges: [{ id: 'e1', from: 'a', to: 'a', route: 'straight', fromPort: 'bottom', toPort: 'top', avoid: false, label: '' }], zones: [] }
+  const m = docToCanvas(doc)
+  assert.equal(m.nodes[0].scope, 'wan')
+  assert.equal(m.nodes[0].domain, 'private')
+  assert.equal(m.nodes[0].layer, '核心')
+  assert.equal(m.edges[0].route, 'straight')
+  assert.equal(m.edges[0].fromPort, 'bottom')
+  assert.equal(m.edges[0].avoid, false)
 })
