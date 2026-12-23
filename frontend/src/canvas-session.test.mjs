@@ -76,6 +76,43 @@ test('duplicate 复制相连边并重映射 source', () => {
   assert.equal(dupEdge.source, sel.id)
   assert.equal(dupEdge.target, 'b')
 })
+test('duplicate 只复制相连边，不克隆无关边', () => {
+  const m = {
+    nodes: [
+      { id: 'a', x: 0, y: 0, w: 1, h: 0.6, label: 'A' },
+      { id: 'b', x: 2, y: 0, w: 1, h: 0.6, label: 'B' },
+      { id: 'c', x: 4, y: 0, w: 1, h: 0.6, label: 'C' },
+    ],
+    edges: [
+      { id: 'e1', source: 'a', target: 'b' },
+      { id: 'e2', source: 'b', target: 'c' },
+    ],
+    zones: [], lifelines: null, fragments: [],
+  }
+  const s = createSession(() => m)
+  const sel = s.duplicate({ type: 'node', id: 'a' })
+  assert.equal(m.nodes.length, 4)
+  assert.equal(m.edges.length, 3)
+  // 新边只有 a→b 被重映射，b→c 原样保留
+  const dup = m.edges[2]
+  assert.equal(dup.source, sel.id)
+  assert.equal(dup.target, 'b')
+  assert.ok(!m.edges.some((e) => e.source === 'b' && e.target === 'c' && e.id !== 'e2'))
+})
+test('createSession 兼容 Vue ref（.value）', () => {
+  const m = mkModel()
+  const ref = { value: m }
+  const s = createSession(() => ref)
+  s.pushUndo()
+  m.nodes[0].x = 5
+  s.undo()
+  assert.equal(m.nodes[0].x, 0)
+})
+test('createSession 支持 K 选项（影响吸附网格与平移）', () => {
+  const s = createSession(() => mkModel(), { K: 36 })
+  assert.equal(s.snapValue(10 / 36), 10 / 36)
+  assert.equal(s.snapValue(0.1), Math.round(0.1 / (10 / 36)) * (10 / 36))
+})
 test('copy/paste 重映射 id，粘贴偏移 16/K', () => {
   const m = mkModel()
   const s = createSession(() => m)

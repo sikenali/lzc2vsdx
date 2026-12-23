@@ -3,7 +3,7 @@
 // 不依赖 Vue。坐标单位与画布一致（世界坐标，K = 72 像素/单位）。
 
 export const K = 72
-const OFFSET = 16 / K // 复制/粘贴平移：16 像素
+const OFFSET = 16 / K // 复制/粘贴平移：16 像素（默认 K 下）
 
 function clone(v) {
   return JSON.parse(JSON.stringify(v))
@@ -13,14 +13,14 @@ function randId() {
   return Math.random().toString(36).slice(2, 8)
 }
 
-// 深拷贝节点（id 重映射为 n_<rand>），平移 16/K。
-function remapNodes(nodes) {
-  return (nodes || []).map((n) => ({ ...clone(n), id: `n_${randId()}`, x: n.x + OFFSET, y: n.y + OFFSET }))
+// 深拷贝节点（id 重映射为 n_<rand>），平移 offset。
+function remapNodes(nodes, offset = OFFSET) {
+  return (nodes || []).map((n) => ({ ...clone(n), id: `n_${randId()}`, x: n.x + offset, y: n.y + offset }))
 }
 
 // 深拷贝边：source/target 经 idMap 重映射（未在 map 中的保持原值），
-// points 平移 16/K；仅保留两端都在 nodeIds 中的边。
-function remapEdges(edges, idMap, nodeIds) {
+// points 平移 offset；仅保留两端都在 nodeIds 中的边。
+function remapEdges(edges, idMap, nodeIds, offset = OFFSET) {
   const items = []
   for (const e of edges || []) {
     if (nodeIds && (!nodeIds.has(e.source) || !nodeIds.has(e.target))) continue
@@ -28,7 +28,7 @@ function remapEdges(edges, idMap, nodeIds) {
     next.id = `e_${randId()}`
     if (idMap.has(e.source)) next.source = idMap.get(e.source)
     if (idMap.has(e.target)) next.target = idMap.get(e.target)
-    if (Array.isArray(next.points)) next.points = next.points.map((p) => [p[0] + OFFSET, p[1] + OFFSET])
+    if (Array.isArray(next.points)) next.points = next.points.map((p) => [p[0] + offset, p[1] + offset])
     items.push(next)
   }
   return items
@@ -44,15 +44,18 @@ export function remapIds(items, offset = 0) {
   }))
 }
 
-export function createSession(getModel, { snap = true } = {}) {
-  const grid = 10 / K
+export function createSession(getModel, { snap = true, K: k = K } = {}) {
+  const grid = 10 / k
+  const offset = 16 / k
   const undoStack = []
   const redoStack = []
   let snapOn = snap
   let clipboard = null
 
+  // 兼容 Vue ref 与测试用普通对象：ref 带 .value 时解包。
   function model() {
-    return getModel() || null
+    const v = getModel()
+    return v && v.value !== undefined ? v.value : v
   }
 
   // 快照：只含可撤销字段；缺省用空数组，lifelines 保持 null/数组原样。
@@ -102,10 +105,16 @@ export function createSession(getModel, { snap = true } = {}) {
     if (!m || !selection || selection.type !== 'node') return null
     const node = (m.nodes || []).find((n) => n.id === selection.id)
     if (!node) return null
-    const nodes = remapNodes([node])
+    const nodes = remapNodes([node], offset)
     const idMap = new Map([[node.id, nodes[0].id]])
     const valid = new Set([...((m.nodes || []).map((n) => n.id)), nodes[0].id])
-    const edges = remapEdges(m.edges, idMap, valid)
+    // 只复制与被复制节点相连的边，避免克隆无关边。
+    const edges = remapEdges(
+      (m.edges || []).filter((e) => e.source === node.id || e.target === node.id),
+      idMap,
+      valid,
+      offset,
+    )
     m.nodes = [...(m.nodes || []), ...nodes]
     if (edges.length) m.edges = [...(m.edges || []), ...edges]
     return { type: 'node', id: nodes[0].id }
@@ -120,7 +129,7 @@ export function createSession(getModel, { snap = true } = {}) {
     const valid = new Set((m.nodes || []).map((n) => n.id))
     const copyId = `n_${randId()}`
     const idMap = new Map([[node.id, copyId]])
-    const edges = remapEdges(m.edges, idMap, valid)
+    const edges = remapEdges(m.edges, idMap, valid, offset)
       .filter((e) => e.source === copyId || e.target === copyId)
     clipboard = { nodes: [{ ...clone(node), id: copyId }], edges }
     return true
@@ -136,12 +145,12 @@ export function createSession(getModel, { snap = true } = {}) {
     const nodes = clipboard.nodes.map((n) => ({
       ...clone(n),
       id: `n_${randId()}`,
-      x: px + OFFSET,
-      y: py + OFFSET,
+      x: px + offset,
+      y: py + offset,
     }))
     const idMap = new Map(clipboard.nodes.map((n, i) => [n.id, nodes[i].id]))
     const valid = new Set([...clipboard.nodes.map((n) => n.id), ...(m.nodes || []).map((n) => n.id)])
-    const edges = remapEdges(clipboard.edges, idMap, valid)
+    const edges = remapEdges(clipboard.edges, idMap, valid, offset)
     m.nodes = [...(m.nodes || []), ...nodes]
     if (edges.length) m.edges = [...(m.edges || []), ...edges]
     return { nodes, edges }
