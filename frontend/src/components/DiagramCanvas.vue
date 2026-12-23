@@ -657,7 +657,8 @@ function selectEdge(index, event) {
 }
 
 // 按源/目标节点中心重算边折线；时序图保持消息所在行 y，只随参与者横移。
-function rerouteEdges() {
+// skipHops：拖拽过程中跳过跨线跳线检测（省掉每帧 O(n²) 采样），松手后再完整重算。
+function rerouteEdges({ skipHops = false } = {}) {
   if (!model.value) return
   if (activeModule.value === 'sequence') {
     const byId = {}
@@ -681,7 +682,9 @@ function rerouteEdges() {
     }
   } else {
     // 非时序：交给路由引擎（curve/orthogonal/straight + 跨线跳线），K 取全局 72。
-    model.value.edges = routeAllEdges(model.value.nodes, model.value.edges, { avoid: avoidOn() })
+    model.value.edges = routeAllEdges(model.value.nodes, model.value.edges, {
+      avoid: skipHops ? false : avoidOn(),
+    })
   }
 }
 
@@ -720,7 +723,7 @@ function onCanvasMove(e) {
       node.x = round2(session.snapValue(w.x - drag.offX))
       node.y = round2(session.snapValue(w.y - drag.offY))
       drag.moved = true
-      rerouteEdges()
+      rerouteEdges({ skipHops: true })
     }
     return
   }
@@ -737,6 +740,7 @@ function onCanvasUp(e) {
     const moved = drag.moved
     drag = null
     if (moved) {
+      // 松手后完整重算一次，补上拖拽期间跳过的跨线跳线。
       rerouteEdges()
       sync()
     }
@@ -877,12 +881,23 @@ function copySelection() {
   clipboardHas.value = session.copy(selected.value)
 }
 
+// 时序图：复制/粘贴出来的参与者需补一条生命线，形状与 addNode 一致。
+// 生命线属于视图/组件职责，会话层（canvasSession）保持模块无关。
+function appendLifelines(nodes) {
+  if (activeModule.value !== 'sequence' || !nodes?.length || !model.value) return
+  if (!model.value.lifelines) model.value.lifelines = []
+  for (const n of nodes) {
+    model.value.lifelines.push({ id: n.id, x: n.x, y1: n.y + n.h / 2, y2: n.y + n.h / 2 + 0.5 })
+  }
+}
+
 // 粘贴到 point（世界坐标，会话内部再偏移 16/K）；空剪贴板不产生撤销记录。
 function pasteAt(point) {
   if (!clipboardHas.value) return
   pushUndo()
   const out = session.paste(point)
   if (!out) return
+  appendLifelines(out.nodes)
   selected.value = { type: 'node', id: out.nodes[0].id }
   rerouteEdges()
   sync()
@@ -894,6 +909,7 @@ function duplicateSelection() {
   pushUndo()
   const sel = session.duplicate(selected.value)
   if (!sel) return
+  appendLifelines(model.value?.nodes.filter((n) => n.id === sel.id))
   selected.value = sel
   rerouteEdges()
   sync()
@@ -1365,6 +1381,9 @@ function onKeyDown(e) {
     duplicateSelection()
     return
   }
+  // 焦点在按钮/链接/可编辑控件上时，Enter/F2/Delete 属于控件自身行为，不劫持。
+  // 注意不要并入 isTypingTarget：否则按钮点击后 Ctrl+Z/C/V 也会失效。
+  if (e.target?.closest?.('button, a, [role="button"], [contenteditable]')) return
   if (key === 'delete' || key === 'backspace') {
     if (!selected.value) return
     e.preventDefault()

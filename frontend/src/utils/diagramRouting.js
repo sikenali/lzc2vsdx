@@ -268,7 +268,7 @@ function insideNode(pt, nodes, margin) {
   return false
 }
 
-// 半圆半径（像素）：随线宽增大，11~18px
+// 半圆半径（像素）：随线宽增大，钳制在 HOP_MIN_PX(8)~HOP_MAX_PX(18)
 function hopRadius(e) {
   return clamp(8 + (Number(e.width) || 2) * 1.6, HOP_MIN_PX, HOP_MAX_PX)
 }
