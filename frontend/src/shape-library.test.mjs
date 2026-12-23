@@ -6,6 +6,7 @@ import {
   SHAPE_LIBRARY,
   SHAPE_ITEMS,
   SHAPE_COUNT,
+  isTopologyShape,
 } from './components/shapeLibrary.js'
 import { DIAGRAM_ICONS } from './components/diagramIcons.js'
 
@@ -89,4 +90,11 @@ test('图标库 UI 已接入文本页，且不接后端/不参与 VSDX 导出', 
   assert.match(card, /rootMargin/)
   assert.match(tv, /ShapeLibraryModal/)
   assert.match(tv, /shape-library-entry/)
+})
+
+test('isTopologyShape 拓扑设备 key 命中，非拓扑不命中', () => {
+  // 计划示例写 camera_bullet，图标库中实际拓扑设备 key 为 camera_dome/camera
+  assert.equal(isTopologyShape('camera_dome'), true)   // 拓扑设备 key
+  assert.equal(isTopologyShape('start'), false)         // 流程图节点
+  assert.equal(isTopologyShape(undefined), false)
 })

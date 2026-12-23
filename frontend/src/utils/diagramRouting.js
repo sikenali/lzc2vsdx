@@ -239,20 +239,146 @@ function pointAt(pts, cum, s) {
   }
 }
 
-// 跨线半圆跳线：Task 2 在此做 O(n²) 交点检测并返回 { [edgeId]: Array<{ s, u, r }> }。
-// 当前占位返回空交点表，保证 avoid 分支接口已接线。
-export function computeHops(edges, data, { K = DEFAULT_K } = {}) {
-  return {}
+// 线段求交：返回 { x, y, t, u }（t/u 为各自参数），平行或不相交返回 null。
+function segCross(p1, p2, p3, p4) {
+  const d1x = p2.x - p1.x, d1y = p2.y - p1.y, d2x = p4.x - p3.x, d2y = p4.y - p3.y
+  const den = d1x * d2y - d1y * d2x
+  if (Math.abs(den) < 1e-9) return null
+  const ax = p3.x - p1.x, ay = p3.y - p1.y
+  const t = (ax * d2y - ay * d2x) / den, u = (ax * d1y - ay * d1x) / den
+  if (t < 0 || t > 1 || u < 0 || u > 1) return null
+  return { x: p1.x + t * d1x, y: p1.y + t * d1y, t, u }
 }
 
-// 沿采样折线生成路径并在交叉处插入半圆（Task 2 完整实现）。当前占位仅返回起点。
+function bboxOf(pts) {
+  const b = { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity }
+  for (const p of pts) {
+    b.x1 = Math.min(b.x1, p.x); b.y1 = Math.min(b.y1, p.y)
+    b.x2 = Math.max(b.x2, p.x); b.y2 = Math.max(b.y2, p.y)
+  }
+  return b
+}
+
+// 节点为世界单位中心坐标（与 sidePoint 一致），故按 x±w/2 展开再算边距。
+function insideNode(pt, nodes, margin) {
+  for (const n of nodes || []) {
+    if (pt.x > n.x - n.w / 2 - margin && pt.x < n.x + n.w / 2 + margin &&
+      pt.y > n.y - n.h / 2 - margin && pt.y < n.y + n.h / 2 + margin) return true
+  }
+  return false
+}
+
+// 半圆半径（像素）：随线宽增大，11~18px
+function hopRadius(e) {
+  return clamp(8 + (Number(e.width) || 2) * 1.6, HOP_MIN_PX, HOP_MAX_PX)
+}
+
+// 找出所有交叉点，决定由哪条线做半圆绕行，并换算为沿线弧长位置。
+// data[id] 需带 { pts, cum, box, straight?, orth? }；直线/直角折线保持笔直不绕行。
+// 只有 edge.avoid !== false 的边参与；忽略节点附近（10px）的汇合点。
+// 返回 { [edgeId]: Array<{ s, u, r }> }，s 为沿线弧长，u 为跳线方向单位向量，r 为像素半径。
+export function computeHops(edges, data, { K = DEFAULT_K, nodes = [] } = {}) {
+  const px = 1 / K
+  const list = edges || []
+  const dmap = data || {}
+  const keyOf = (e, i) => (e.id != null ? e.id : i)
+  const map = {}
+  const byKey = {}
+  list.forEach((e, i) => {
+    const k = keyOf(e, i)
+    byKey[k] = e
+    map[k] = []
+  })
+
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const A = list[i], B = list[j]
+      const ka = keyOf(A, i), kb = keyOf(B, j)
+      const da = dmap[ka], db = dmap[kb]
+      if (!da || !db) continue
+      // 直线/直角折线保持笔直与直角，不做半圆绕行
+      if (da.straight || db.straight || da.orth || db.orth) continue
+      const aOk = A.avoid !== false, bOk = B.avoid !== false
+      if (!aOk && !bOk) continue
+      // 包围盒快速排除
+      if (da.box.x2 < db.box.x1 - 2 * px || db.box.x2 < da.box.x1 - 2 * px ||
+        da.box.y2 < db.box.y1 - 2 * px || db.box.y2 < da.box.y1 - 2 * px) continue
+      const hk = (aOk && bOk) ? (ka > kb ? ka : kb) : (aOk ? ka : kb)
+      const hits = []
+      for (let s = 0; s < da.pts.length - 1; s++) {
+        for (let t = 0; t < db.pts.length - 1; t++) {
+          const x = segCross(da.pts[s], da.pts[s + 1], db.pts[t], db.pts[t + 1])
+          if (!x) continue
+          if (insideNode(x, nodes, 10 * px)) continue // 忽略节点附近的汇合点
+          const lenA = da.cum[s] + x.t * (da.cum[s + 1] - da.cum[s])
+          const lenB = db.cum[t] + x.u * (db.cum[t + 1] - db.cum[t])
+          const pos = hk === ka ? lenA : lenB
+          let dup = false
+          for (const h of hits) if (Math.abs(h - pos) < 8 * px) { dup = true; break }
+          if (!dup) hits.push(pos)
+        }
+      }
+      for (const pos of hits) map[hk].push(pos)
+    }
+  }
+
+  // 排序去重，计算绕行方向
+  for (const id of Object.keys(map)) {
+    const e = byKey[id], d = dmap[id]
+    if (!e || !d) continue
+    const r = hopRadius(e) * px, total = d.cum[d.cum.length - 1]
+    const arr = map[id]
+      .filter((s) => s > r + 4 * px && s < total - r - 4 * px)
+      .sort((a, b) => a - b)
+    const out = []
+    for (const s of arr) {
+      if (out.length && s - out[out.length - 1].s < r * 2 + 6 * px) continue
+      const p1 = pointAt(d.pts, d.cum, Math.max(0, s - 2 * px))
+      const p2 = pointAt(d.pts, d.cum, Math.min(total, s + 2 * px))
+      const ux = p2.x - p1.x, uy = p2.y - p1.y, len = Math.hypot(ux, uy) || 1
+      out.push({ s, u: { x: ux / len, y: uy / len }, r })
+    }
+    map[id] = out
+  }
+  return map
+}
+
+// 沿采样折线生成路径，并在交叉处插入半圆（A 指令）跨越。
 export function pathWithHops(pts, cum, hops, r) {
-  return 'M ' + pts[0].x + ' ' + pts[0].y
+  const total = cum[cum.length - 1]
+  let out = 'M ' + fmtN(pts[0].x) + ' ' + fmtN(pts[0].y)
+  let idx = 1
+  const emit = (target) => {
+    while (idx < pts.length && cum[idx] <= target + 1e-6) {
+      out += ' L ' + fmtN(pts[idx].x) + ' ' + fmtN(pts[idx].y)
+      idx++
+    }
+    if (target < total - 1e-6) {
+      const p = pointAt(pts, cum, target)
+      out += ' L ' + fmtN(p.x) + ' ' + fmtN(p.y)
+    }
+  }
+  for (const h of hops || []) {
+    const a = Math.max(0, h.s - r), b = Math.min(total, h.s + r)
+    if (a <= 0 || b >= total) continue
+    emit(a)
+    const pb = pointAt(pts, cum, b), u = h.u, w = { x: -u.y, y: u.x }
+    const sweep = (u.x * w.y - u.y * w.x) < 0 ? 1 : 0
+    out += ` A ${fmtN(r)} ${fmtN(r)} 0 0 ${sweep} ${fmtN(pb.x)} ${fmtN(pb.y)}`
+    // 跳过被半圆替换掉的采样点，避免绕行后出现回折尖角
+    while (idx < pts.length && cum[idx] <= b + 1e-6) idx++
+  }
+  while (idx < pts.length) {
+    out += ' L ' + fmtN(pts[idx].x) + ' ' + fmtN(pts[idx].y)
+    idx++
+  }
+  return out
 }
 
 // 按 edge.route 为所有边计算路径：
 // curve → 贝塞尔采样 36 段；orthogonal → 90° 折线；straight/line → 两端直线；未知 → curve。
-// avoid 为跨线半圆跳线总开关，Task 2 在此接入 computeHops/pathWithHops，本任务先输出无跳线路径。
+// avoid 为跨线半圆跳线总开关：开启时曲线边沿采样折线绘制，并按 computeHops 交点插入半圆（A 指令）；
+// 边自身 avoid === false 或直线/直角折线不参与绕行。关闭时曲线边输出三次贝塞尔 C 指令。
 export function routeAllEdges(nodes, edges, { avoid = false, K = DEFAULT_K } = {}) {
   const px = 1 / K
   const byId = {}
@@ -278,28 +404,49 @@ export function routeAllEdges(nodes, edges, { avoid = false, K = DEFAULT_K } = {
   })
   const orth = orthLayout(orthRecs, px)
 
+  // 采样数据（跳线检测需要 pts/cum/box，以及 straight/orth 标记）
+  const data = {}
+  const ptsList = new Array(list.length)
+  const cumList = new Array(list.length)
+  list.forEach((e, idx) => {
+    const c = curves[idx]
+    if (!c) return
+    let pts
+    const straight = e.route === 'straight' || e.route === 'line'
+    const ortho = e.route === 'orthogonal'
+    if (straight) pts = [c.p0, c.p3]
+    else if (ortho) {
+      const r = orth[keys[idx]]
+      pts = orthPoints(r.pa, r.sa, r.pb, r.sb, r.lane, px)
+    } else pts = sampleCurve(c, 36)
+    ptsList[idx] = pts
+    if (!avoid) return
+    const cum = polylineCum(pts)
+    cumList[idx] = cum
+    data[keys[idx]] = { pts, cum, box: bboxOf(pts), straight, orth: ortho }
+  })
+  const hops = avoid ? computeHops(list, data, { K, nodes: nodes || [] }) : {}
+
   return list.map((e, idx) => {
     const c = curves[idx]
     if (!c) return { ...e, d: '', points: [] }
     let pts
     let d
     if (e.route === 'straight' || e.route === 'line') {
-      pts = [c.p0, c.p3]
+      pts = ptsList[idx]
       d = `M ${fmtN(c.p0.x)} ${fmtN(c.p0.y)} L ${fmtN(c.p3.x)} ${fmtN(c.p3.y)}`
     } else if (e.route === 'orthogonal') {
-      const r = orth[keys[idx]]
-      pts = orthPoints(r.pa, r.sa, r.pb, r.sb, r.lane, px)
+      pts = ptsList[idx]
       d = `M ${fmtN(pts[0].x)} ${fmtN(pts[0].y)}`
       for (let i = 1; i < pts.length; i++) d += ` L ${fmtN(pts[i].x)} ${fmtN(pts[i].y)}`
+    } else if (avoid) {
+      // 曲线边沿采样折线绘制，交叉处插入半圆跳线（avoid:false 的边交点表为空，等价采样 d）
+      pts = ptsList[idx]
+      d = pathWithHops(pts, cumList[idx], hops[keys[idx]] || [], hopRadius(e) * px)
     } else {
-      pts = sampleCurve(c, 36)
-      if (avoid && e.avoid !== false) {
-        // Task 2 将由 computeHops 求交点并用 pathWithHops 插入半圆；当前占位仅输出起点。
-        d = pathWithHops(pts, polylineCum(pts), [], HOP_MIN_PX * px)
-      } else {
-        d = `M ${fmtN(c.p0.x)} ${fmtN(c.p0.y)} C ${fmtN(c.c1.x)} ${fmtN(c.c1.y)}` +
-          ` ${fmtN(c.c2.x)} ${fmtN(c.c2.y)} ${fmtN(c.p3.x)} ${fmtN(c.p3.y)}`
-      }
+      pts = ptsList[idx]
+      d = `M ${fmtN(c.p0.x)} ${fmtN(c.p0.y)} C ${fmtN(c.c1.x)} ${fmtN(c.c1.y)}` +
+        ` ${fmtN(c.c2.x)} ${fmtN(c.c2.y)} ${fmtN(c.p3.x)} ${fmtN(c.p3.y)}`
     }
     return { ...e, d, points: pts.map((p) => [p.x, p.y]) }
   })

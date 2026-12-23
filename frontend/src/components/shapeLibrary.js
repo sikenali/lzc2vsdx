@@ -819,3 +819,12 @@ export const SHAPE_LIBRARY = {
 
 export const SHAPE_ITEMS = SHAPE_CATEGORIES.flatMap((c) => SHAPE_LIBRARY[c.key] || [])
 export const SHAPE_COUNT = SHAPE_ITEMS.length
+
+// 拓扑设备 key 集合：用于判定画布是否为拓扑风格（决定是否默认开启跨线半圆跳线）。
+export const TOPOLOGY_KEYS = new Set(
+  SHAPE_ITEMS.filter((it) => it.category === 'topology').map((it) => it.key)
+)
+
+export function isTopologyShape(type) {
+  return TOPOLOGY_KEYS.has(type)
+}
