@@ -239,11 +239,21 @@ function pointAt(pts, cum, s) {
   }
 }
 
+// 跨线半圆跳线：Task 2 在此做 O(n²) 交点检测并返回 { [edgeId]: Array<{ s, u, r }> }。
+// 当前占位返回空交点表，保证 avoid 分支接口已接线。
+export function computeHops(edges, data, { K = DEFAULT_K } = {}) {
+  return {}
+}
+
+// 沿采样折线生成路径并在交叉处插入半圆（Task 2 完整实现）。当前占位仅返回起点。
+export function pathWithHops(pts, cum, hops, r) {
+  return 'M ' + pts[0].x + ' ' + pts[0].y
+}
+
 // 按 edge.route 为所有边计算路径：
 // curve → 贝塞尔采样 36 段；orthogonal → 90° 折线；straight/line → 两端直线；未知 → curve。
 // avoid 为跨线半圆跳线总开关，Task 2 在此接入 computeHops/pathWithHops，本任务先输出无跳线路径。
 export function routeAllEdges(nodes, edges, { avoid = false, K = DEFAULT_K } = {}) {
-  void avoid
   const px = 1 / K
   const byId = {}
   for (const n of nodes || []) byId[n.id] = n
@@ -283,8 +293,13 @@ export function routeAllEdges(nodes, edges, { avoid = false, K = DEFAULT_K } = {
       for (let i = 1; i < pts.length; i++) d += ` L ${fmtN(pts[i].x)} ${fmtN(pts[i].y)}`
     } else {
       pts = sampleCurve(c, 36)
-      d = `M ${fmtN(c.p0.x)} ${fmtN(c.p0.y)} C ${fmtN(c.c1.x)} ${fmtN(c.c1.y)}` +
-        ` ${fmtN(c.c2.x)} ${fmtN(c.c2.y)} ${fmtN(c.p3.x)} ${fmtN(c.p3.y)}`
+      if (avoid && e.avoid !== false) {
+        // Task 2 将由 computeHops 求交点并用 pathWithHops 插入半圆；当前占位仅输出起点。
+        d = pathWithHops(pts, polylineCum(pts), [], HOP_MIN_PX * px)
+      } else {
+        d = `M ${fmtN(c.p0.x)} ${fmtN(c.p0.y)} C ${fmtN(c.c1.x)} ${fmtN(c.c1.y)}` +
+          ` ${fmtN(c.c2.x)} ${fmtN(c.c2.y)} ${fmtN(c.p3.x)} ${fmtN(c.p3.y)}`
+      }
     }
     return { ...e, d, points: pts.map((p) => [p.x, p.y]) }
   })
