@@ -855,7 +855,8 @@ function addEdge(fromId, toId, fromPort) {
     route: 'curve',
     fromPort: fromPort || null,
     toPort: null,
-    avoid: avoidOn(),
+    // 每边 avoid 是显式退出开关：新建边不退出，渲染由全局 avoidOn() 决定。
+    avoid: true,
   })
   rerouteEdges()
   selected.value = { type: 'edge', index: model.value.edges.length - 1 }
@@ -1211,6 +1212,7 @@ function applyImportedDoc(doc, format) {
   linkFrom.value = null
   tempLink.value = null
   exportMenuOpen.value = false
+  rerouteEdges()
   nextTick(() => fitView())
   toast('success', `已导入 ${String(format || '').toUpperCase()} 文件：${doc.name}`)
 }
@@ -1393,6 +1395,7 @@ watch(
       linkMode.value = false
       linkFrom.value = null
       tempLink.value = null
+      rerouteEdges()
       nextTick(() => fitView())
     } else {
       model.value = null
