@@ -1,5 +1,5 @@
 package: cloud.lazycat.app.c2vsdx
-version: 1.0.6
+version: 1.0.7
 name: 懒猫微锶
 description: 自然语言或图片一键生成可编辑 Visio 图表（流程图/时序图/组成图/关系图/架构图/泳道图）
 author: sikenali
