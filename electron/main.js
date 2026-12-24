@@ -147,13 +147,29 @@ function startBackend(port) {
     PYTHONUNBUFFERED: '1',
   }
 
-  // Linux AppImage 内置 Graphviz；Windows 用 backend/c2vsdx/graphviz-bin
-  const gvRoot = path.join(process.resourcesPath, 'graphviz-linux')
-  if (fs.existsSync(gvRoot)) {
-    env.GRAPHVIZ_BIN = path.join(gvRoot, 'bin')
-    env.GVBINDIR = path.join(gvRoot, 'lib', 'graphviz')
-    env.PATH = `${path.join(gvRoot, 'bin')}:${env.PATH || ''}`
-    env.LD_LIBRARY_PATH = `${path.join(gvRoot, 'lib')}:${env.LD_LIBRARY_PATH || ''}`
+  // Linux AppImage 内置 Graphviz；Windows 用 backend/c2vsdx/graphviz-bin；
+  // macOS 依赖 Homebrew graphviz（brew install graphviz），后端用系统 dot。
+  if (process.platform === 'linux') {
+    const gvRoot = path.join(process.resourcesPath, 'graphviz-linux')
+    if (fs.existsSync(gvRoot)) {
+      env.GRAPHVIZ_BIN = path.join(gvRoot, 'bin')
+      env.GVBINDIR = path.join(gvRoot, 'lib', 'graphviz')
+      env.PATH = `${path.join(gvRoot, 'bin')}:${env.PATH || ''}`
+      env.LD_LIBRARY_PATH = `${path.join(gvRoot, 'lib')}:${env.LD_LIBRARY_PATH || ''}`
+    }
+  } else if (process.platform === 'darwin') {
+    // GUI 启动的进程 PATH 通常不含 brew 前缀，这里显式注入，保证后端能 find dot。
+    const brewDirs = [
+      '/opt/homebrew/opt/graphviz/bin', // Apple Silicon (arm64)
+      '/usr/local/opt/graphviz/bin',    // Intel (x86_64)
+      '/opt/homebrew/bin',
+      '/usr/local/bin',
+    ]
+    const gvBin = brewDirs.find((d) => fs.existsSync(path.join(d, 'dot')))
+    if (gvBin) {
+      env.GRAPHVIZ_BIN = gvBin
+      env.PATH = `${gvBin}:${env.PATH || ''}`
+    }
   }
 
   // 模型配置：userData/config.json 非空字段注入 OPENVS_*（覆盖终端已设值）
