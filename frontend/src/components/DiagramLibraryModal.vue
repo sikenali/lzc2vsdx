@@ -25,6 +25,7 @@
           <template v-if="renameId === it.id">
             <input
               class="lib-rename-input"
+              :ref="setRenameInput"
               v-model="renameText"
               spellcheck="false"
               @keydown.enter.prevent="commitRename(it)"
@@ -64,6 +65,9 @@ const props = defineProps({
   currentDiagramType: { type: String, default: '' },
 })
 const emit = defineEmits(['update:modelValue', 'open', 'changed'])
+
+let renameInputEl = null
+function setRenameInput(el) { if (el) renameInputEl = el }
 
 const entries = ref([])
 const renameId = ref(null)
@@ -113,8 +117,7 @@ function startRename(it) {
   renameId.value = it.id
   renameText.value = it.title || ''
   nextTick(() => {
-    const el = document.querySelector('.lib-rename-input')
-    if (el && typeof el.focus === 'function') el.focus()
+    if (renameInputEl && typeof renameInputEl.focus === 'function') renameInputEl.focus()
   })
 }
 

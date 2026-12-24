@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CABLES, MESSAGE_TYPES, DOC_MSG_ALIASES, cable, messageType, normalizeCable, normalizeMsgType, normalizeEdgeStyle, normalizeArrow, docMsgToCanvas, canvasMsgToDoc } from './utils/diagramMeta.js'
+import { CABLES, MESSAGE_TYPES, DOC_MSG_ALIASES, cable, messageType, normalizeCable, normalizeMsgType, normalizeEdgeStyle, normalizeArrow, docMsgToCanvas, canvasMsgToDoc, branchColor } from './utils/diagramMeta.js'
 
 test('CABLES 对齐 TuoPu 三色三粗', () => {
   assert.deepEqual(CABLES.ethernet, { key: 'ethernet', name: '网线', color: '#2563EB', width: 2 })
@@ -30,4 +30,11 @@ test('doc↔原生映射双向', () => {
   assert.equal(DOC_MSG_ALIASES.call, 'sync')
   for (const [k, v] of [['call', 'sync'], ['sync', 'sync'], ['async', 'async'], ['return', 'return'], ['self', 'self'], ['', 'sync'], ['x', 'sync']]) assert.equal(docMsgToCanvas(k), v)
   for (const [k, v] of [['sync', 'call'], ['async', 'async'], ['return', 'return'], ['self', 'self'], ['', 'call'], ['x', 'call']]) assert.equal(canvasMsgToDoc(k), v)
+})
+
+test('流程图是/否分支色 helper', () => {
+  assert.equal(branchColor('flowchart', '是'), '#16A34A')
+  assert.equal(branchColor('flowchart', ' 否 '), '#DC2626')
+  assert.equal(branchColor('flowchart', '其他'), null)
+  assert.equal(branchColor('sequence', '是'), null)
 })

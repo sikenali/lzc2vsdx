@@ -134,3 +134,18 @@ test('非时序 msgType null 往返稳定且不物化', () => {
   const back = docToCanvas(normalizeDoc(out, 'flowchart'))
   assert.equal(back.edges[0].msgType, null)
 })
+
+test('流程图是/否分支色：缺省自动、显式优先、非流程图不染', () => {
+  const yes = normalizeDoc(rawDoc([{ id: 'e', from: 'a', to: 'b', label: '是' }]), 'flowchart')
+  assert.equal(yes.edges[0].color, '#16A34A')
+  const no = normalizeDoc(rawDoc([{ id: 'e', from: 'a', to: 'b', label: '否' }]), 'flowchart')
+  assert.equal(no.edges[0].color, '#DC2626')
+  const explicit = normalizeDoc(rawDoc([{ id: 'e', from: 'a', to: 'b', label: '是', color: '#111111' }]), 'flowchart')
+  assert.equal(explicit.edges[0].color, '#111111')
+  const other = normalizeDoc(rawDoc([{ id: 'e', from: 'a', to: 'b', label: '是' }], 'sequence'), 'sequence')
+  assert.equal(other.edges[0].color, '#C9C2B4')
+  const rawCanvas = docToCanvas({ module: 'flowchart', name: 't', nodes: [node('a'), node('b')], edges: [{ id: 'e', from: 'a', to: 'b', label: '否' }], zones: [] })
+  assert.equal(rawCanvas.edges[0].color, '#DC2626')
+  const out = docFromCanvas({ nodes: [node('a'), node('b')], edges: [{ id: 'e', source: 'a', target: 'b', label: '是', style: 'solid', arrow: 'end' }], zones: [] }, null, 'flowchart', 'T')
+  assert.equal(out.edges[0].color, '#16A34A')
+})

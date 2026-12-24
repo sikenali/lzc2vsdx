@@ -39,3 +39,19 @@ test('往返接线：syncDocFromModel 与 buildSemanticData 与 clonePreview', (
   assert.match(canvas, /syncDocFromModel[\s\S]{0,2500}_edited/)
   assert.match(canvas, /clonePreview[\s\S]{0,800}_edited/)
 })
+
+test('self 环标签按 source===target 也可避让', () => {
+  assert.deepEqual(
+    labelPoint({ source: 'a', target: 'a', points: [[1, 2], [1.64, 2], [1.64, 2.36], [1, 2.36]] }),
+    { x: 2.0, y: 2.08 },
+  )
+})
+
+test('标签命中区接入：measureText 缓存与节点外标签可命中', () => {
+  assert.match(canvas, /class="label-hit"/)
+  assert.match(canvas, /function labelHitRect\(node\)/)
+  assert.match(canvas, /function labelMetric\(node\)/)
+  assert.ok(canvas.includes('labelMetricCache'))
+  assert.ok(canvas.includes('measureTextWorld'))
+  assert.match(canvas, /labelHitRect\(n\)/)
+})

@@ -71,3 +71,9 @@ test('导入文档元数据同步：非 storedDoc 载入时更新标题与类型
   assert.match(tv, /TYPE_KEYS\.includes\(/)
   assert.match(tv, /generatedTitle\.value = payload\.doc\.name/)
 })
+
+test('图纸库改名用组件 ref 定位输入框（非全局 querySelector）', () => {
+  assert.equal(/document\.querySelector\([^)]*lib-rename-input/.test(modal), false)
+  assert.ok(modal.includes('setRenameInput'))
+  assert.ok(modal.includes('renameInputEl'))
+})

@@ -130,6 +130,7 @@ test('坏条目过滤、重命名不改 updatedAt、删除', () => {
   assert.equal(renameDoc('ok', '新名', st), true)
   const after = getDoc('ok', st)
   assert.equal(after.title, '新名')
+  assert.equal(after.doc.name, '新名')
   assert.equal(after.updatedAt, 5)
   assert.equal(renameDoc('missing', 'x', st), false)
   assert.equal(deleteDoc('ok', st), true)

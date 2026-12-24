@@ -8,7 +8,7 @@
         <button class="tool-btn" :disabled="!hasGraph" @click="addNode">
           <i class="ri-add-box-line"></i><span>添加节点</span>
         </button>
-        <button class="tool-btn" :disabled="!selected" @click="deleteSelected">
+        <button class="tool-btn" :disabled="!hasSelection" @click="deleteSelected">
           <i class="ri-delete-bin-line"></i><span>删除</span>
         </button>
       </div>
@@ -168,7 +168,7 @@
               :d="edge.d"
               class="edge-line"
               fill="none"
-              :stroke="isEdgeSelected(i) ? 'var(--tech-cyan)' : (edge.color || (edge.dashed ? 'var(--diagram-line-soft)' : 'var(--diagram-line)'))"
+              :stroke="isEdgeSelected(i) ? 'var(--tech-cyan)' : edgeStroke(edge)"
               :stroke-width="edge.width ? edge.width / 72 : 0.04"
               :stroke-dasharray="edgeDash(edge)"
               :opacity="edge.opacity != null ? edge.opacity / 100 : 1"
@@ -180,7 +180,7 @@
               :points="pointsAttr(edge)"
               class="edge-line"
               fill="none"
-              :stroke="isEdgeSelected(i) ? 'var(--tech-cyan)' : (edge.color || (edge.dashed ? 'var(--diagram-line-soft)' : 'var(--diagram-line)'))"
+              :stroke="isEdgeSelected(i) ? 'var(--tech-cyan)' : edgeStroke(edge)"
               :stroke-width="edge.width ? edge.width / 72 : 0.04"
               :stroke-dasharray="edgeDash(edge)"
               :opacity="edge.opacity != null ? edge.opacity / 100 : 1"
@@ -333,6 +333,17 @@
               fill="transparent"
             />
 
+            <!-- 标签命中区：按实际文字包围盒（measureText + 缓存）补齐节点外文字可点 -->
+            <rect
+              v-if="labelHitRect(node)"
+              class="label-hit"
+              :x="labelHitRect(node).x"
+              :y="labelHitRect(node).y"
+              :width="labelHitRect(node).width"
+              :height="labelHitRect(node).height"
+              fill="transparent"
+            />
+
             <!-- 节点徽章：scope/domain 任意模块；layer 仅架构图（pointer-events:none） -->
             <g
               v-if="badgesFor(node).length"
@@ -376,6 +387,16 @@
               @pointerdown.stop="onPortDown(selectedNode, p, $event)"
             />
           </template>
+          <!-- 框选 marquee（世界坐标，随缩放/平移自动跟随） -->
+          <rect
+            v-if="marqueeRect"
+            class="marquee-box"
+            :x="marqueeRect.x"
+            :y="marqueeRect.y"
+            :width="marqueeRect.width"
+            :height="marqueeRect.height"
+            fill="none"
+          />
         </g>
       </svg>
 
@@ -413,6 +434,7 @@
         class="edge-panel"
         :style="edgePanelStyle"
         @pointerdown.stop
+        @wheel.stop
         @contextmenu.prevent
       >
         <div class="edge-panel-title">连线属性</div>
@@ -458,6 +480,8 @@
         <div class="edge-row">
           <span class="edge-row-label">颜色</span>
           <div class="edge-swatches">
+            <button type="button" class="edge-default-btn" :class="{ active: !selectedEdge.color }" @click="setEdgeColor(null)">默认</button>
+            <button v-if="edgeColorExtra(selectedEdge)" type="button" class="edge-swatch" :class="{ active: true }" :style="{ background: selectedEdge.color }" @click="setEdgeColor(selectedEdge.color)" />
             <button v-for="c in EDGE_COLORS" :key="c" type="button" class="edge-swatch" :class="{ active: (selectedEdge.color || '') === c }" :style="{ background: c }" @click="setEdgeColor(c)" />
           </div>
         </div>
@@ -494,7 +518,7 @@ import { K, normalizeDoc, docFromCanvas, docToCanvas, edgeExtras, syncCableToDoc
 import { routeAllEdges } from '../utils/diagramRouting.js'
 import { isTopologyShape } from './shapeLibrary.js'
 import { createSession } from '../utils/canvasSession.js'
-import { scope, domain, normalizeMsgType, canvasMsgToDoc, cable } from '../utils/diagramMeta.js'
+import { scope, domain, normalizeMsgType, canvasMsgToDoc, cable, branchColor } from '../utils/diagramMeta.js'
 import {
   buildJSON,
   buildSVG,
@@ -531,6 +555,7 @@ const baseData = ref(props.data || null)
 const importedDoc = ref(null)
 const exportMenuOpen = ref(false)
 const selected = ref(null)
+const extraSelection = ref([])
 const editingId = ref(null)
 const editLabel = ref('')
 const linkMode = ref(false)
@@ -550,6 +575,8 @@ const historyVersion = ref(0)
 
 let drag = null
 let pan = null
+let marqueeMoved = false
+const marquee = ref(null)
 
 // 会话控制器（纯模块）：撤销/重做、剪贴板、删除、吸附；操作 model.value。
 let session = createSession(() => model.value, { snap: snapOn.value, K })
@@ -562,6 +589,7 @@ function resetSession() {
   session = createSession(() => model.value, { snap: snapOn.value, K })
   clipboardHas.value = false
   menu.value = null
+  clearSelection()
   historyVersion.value++
 }
 
@@ -574,7 +602,7 @@ function undo() {
   if (!session.canUndo) return
   session.undo()
   historyVersion.value++
-  selected.value = null
+  clearSelection()
   rerouteEdges()
   sync()
 }
@@ -583,7 +611,7 @@ function redo() {
   if (!session.canRedo) return
   session.redo()
   historyVersion.value++
-  selected.value = null
+  clearSelection()
   rerouteEdges()
   sync()
 }
@@ -609,6 +637,8 @@ const hasGraph = computed(() => !!(model.value && model.value.nodes && model.val
 const activeModule = computed(() => importedDoc.value?.module || props.diagramType)
 const canExport = computed(() => hasGraph.value || !!importedDoc.value)
 
+const hasSelection = computed(() => !!selected.value || extraSelection.value.length > 0)
+
 const selectedNode = computed(() => {
   if (selected.value?.type !== 'node' || !model.value) return null
   return model.value.nodes.find((n) => n.id === selected.value.id) || null
@@ -622,7 +652,51 @@ const selectedEdge = computed(() => {
   return model.value.edges?.[s.index] || null
 })
 
+function clearSelection() {
+  selected.value = null
+  extraSelection.value = []
+}
+
+function selectedNodeIds() {
+  const ids = []
+  if (selected.value?.type === 'node' && selected.value.id != null) ids.push(selected.value.id)
+  for (const it of extraSelection.value) {
+    if (it.type === 'node' && it.id != null && !ids.includes(it.id)) ids.push(it.id)
+  }
+  return ids
+}
+
+function selectedEdgeIndexes() {
+  const out = []
+  if (selected.value?.type === 'edge' && selected.value.index != null) out.push(selected.value.index)
+  for (const it of extraSelection.value) {
+    if (it.type === 'edge' && it.index != null && !out.includes(it.index)) out.push(it.index)
+  }
+  return out
+}
+
+function setSelectionList(list) {
+  const items = (list || []).map((it) => (it.type === 'node' ? { type: 'node', id: it.id } : { type: 'edge', index: it.index }))
+  if (!items.length) { clearSelection(); return }
+  const last = items[items.length - 1]
+  selected.value = last
+  extraSelection.value = items.slice(0, -1)
+}
+
+function toggleSelectionItem(item) {
+  const all = []
+  if (selected.value) all.push(selected.value)
+  for (const it of extraSelection.value) all.push(it)
+  const idx = all.findIndex((x) => x.type === item.type && (item.type === 'node' ? x.id === item.id : x.index === item.index))
+  if (idx >= 0) all.splice(idx, 1)
+  else all.push(item)
+  setSelectionList(all)
+}
+
+const viewportTick = ref(0)
+
 const edgePanelStyle = computed(() => {
+  void viewportTick.value
   const e = selectedEdge.value
   if (!e) return {}
   const p = labelPoint(e)
@@ -631,8 +705,8 @@ const edgePanelStyle = computed(() => {
   const maxW = wrapEl.value?.clientWidth || 800
   const maxH = wrapEl.value?.clientHeight || 600
   return {
-    left: Math.min(Math.max(x - 140, 8), maxW - 292) + 'px',
-    top: Math.min(Math.max(y - 60, 8), maxH - 260) + 'px',
+    left: Math.max(8, Math.min(x - 140, maxW - 292)) + 'px',
+    top: Math.max(8, Math.min(y - 60, maxH - 260)) + 'px',
   }
 })
 
@@ -736,11 +810,16 @@ function setEdgeMsgType(msg) {
   sync()
 }
 
+function edgeColorExtra(edge) {
+  return !!edge && !!edge.color && !EDGE_COLORS.includes(edge.color)
+}
+
 function setEdgeColor(color) {
   const e = selectedEdge.value
-  if (!e || (e.color || '') === color) return
+  const cur = e && e.color ? e.color : ''
+  if (!e || cur === (color || '')) return
   pushUndo()
-  e.color = color
+  e.color = color || null
   markEdgeEdited(e, 'color')
   sync()
 }
@@ -863,6 +942,14 @@ function onWheel(e) {
   zoomAt(e.clientX - rect.left, e.clientY - rect.top, e.deltaY < 0 ? 1.12 : 1 / 1.12)
 }
 
+// 边描边：显式 color 优先，其次 flowchart 是/否 分支缺省色，最后按线型回退。
+function edgeStroke(edge) {
+  if (edge.color) return edge.color
+  const bc = branchColor(activeModule.value, edge.label)
+  if (bc) return bc
+  return edge.dashed ? 'var(--diagram-line-soft)' : 'var(--diagram-line)'
+}
+
 // 边线型三态 → SVG dasharray（世界单位）；缺 style 回落旧 dashed 布尔。
 function edgeDash(edge) {
   const style = edge.style || (edge.dashed ? 'dashed' : 'solid')
@@ -894,20 +981,26 @@ function portList(node) {
 }
 
 function isNodeSelected(id) {
-  return selected.value?.type === 'node' && selected.value.id === id
+  if (selected.value?.type === 'node' && selected.value.id === id) return true
+  return extraSelection.value.some((it) => it.type === 'node' && it.id === id)
 }
 
 function isEdgeSelected(index) {
-  return selected.value?.type === 'edge' && selected.value.index === index
+  if (selected.value?.type === 'edge' && selected.value.index === index) return true
+  return extraSelection.value.some((it) => it.type === 'edge' && it.index === index)
 }
 
-function selectNode(id) {
+function selectNode(id, additive = false) {
+  if (additive) { toggleSelectionItem({ type: 'node', id }); return }
   selected.value = { type: 'node', id }
+  extraSelection.value = []
 }
 
 function selectEdge(index, event) {
   if (event?.button !== undefined && event.button !== 0) return
+  if (event?.ctrlKey || event?.shiftKey) { toggleSelectionItem({ type: 'edge', index }); return }
   selected.value = { type: 'edge', index }
+  extraSelection.value = []
 }
 
 // 按源/目标节点中心重算边折线；时序图保持消息所在行 y，只随参与者横移。
@@ -955,10 +1048,18 @@ function onCanvasDown(e) {
   const empty = e.target === wrapEl.value || e.target === svgEl.value || !!e.target.closest?.('.canvas-empty')
   if (empty) {
     if (editingId.value) commitRename()
-    selected.value = null
+    clearSelection()
     if (linkMode.value) linkFrom.value = null
-    if (hasGraph.value) startPan(e)
+    if (hasGraph.value) startMarquee(e)
   }
+}
+
+function startMarquee(e) {
+  const w = screenToWorld(e.clientX, e.clientY)
+  marquee.value = { x1: w.x, y1: w.y, x2: w.x, y2: w.y }
+  marqueeMoved = false
+  wrapEl.value?.setPointerCapture?.(e.pointerId)
+  e.preventDefault()
 }
 
 function startPan(e) {
@@ -973,13 +1074,33 @@ function onCanvasMove(e) {
     ty.value = pan.ty + (e.clientY - pan.startY)
     return
   }
+  if (marquee.value) {
+    const w = screenToWorld(e.clientX, e.clientY)
+    marquee.value.x2 = w.x
+    marquee.value.y2 = w.y
+    if (Math.abs(marquee.value.x2 - marquee.value.x1) > 0.01 || Math.abs(marquee.value.y2 - marquee.value.y1) > 0.01) {
+      marqueeMoved = true
+    }
+    return
+  }
   if (drag) {
     const node = model.value?.nodes.find((n) => n.id === drag.id)
     if (node) {
       const w = screenToWorld(e.clientX, e.clientY)
       if (!drag.moved) pushUndo()
-      node.x = round2(session.snapValue(w.x - drag.offX))
-      node.y = round2(session.snapValue(w.y - drag.offY))
+      const nx = round2(session.snapValue(w.x - drag.offX))
+      const ny = round2(session.snapValue(w.y - drag.offY))
+      if (drag.group && drag.group.length > 1) {
+        const dx = nx - drag.baseX
+        const dy = ny - drag.baseY
+        for (const g of drag.group) {
+          const n = model.value?.nodes.find((x) => x.id === g.id)
+          if (n) { n.x = round2(g.x + dx); n.y = round2(g.y + dy) }
+        }
+      } else {
+        node.x = nx
+        node.y = ny
+      }
       drag.moved = true
       rerouteEdges({ skipHops: true })
     }
@@ -994,6 +1115,13 @@ function onCanvasMove(e) {
 
 function onCanvasUp(e) {
   if (pan) pan = null
+  if (marquee.value) {
+    const m = marquee.value
+    if (marqueeMoved) applyMarqueeSelection(m)
+    else clearSelection()
+    marquee.value = null
+    marqueeMoved = false
+  }
   if (drag) {
     const moved = drag.moved
     drag = null
@@ -1012,12 +1140,57 @@ function onCanvasUp(e) {
   }
 }
 
+const marqueeRect = computed(() => {
+  const m = marquee.value
+  if (!m) return null
+  return {
+    x: Math.min(m.x1, m.x2),
+    y: Math.min(m.y1, m.y2),
+    width: Math.abs(m.x2 - m.x1),
+    height: Math.abs(m.y2 - m.y1),
+  }
+})
+
+function applyMarqueeSelection(m) {
+  if (!model.value) return
+  const x1 = Math.min(m.x1, m.x2)
+  const y1 = Math.min(m.y1, m.y2)
+  const x2 = Math.max(m.x1, m.x2)
+  const y2 = Math.max(m.y1, m.y2)
+  const nodeIds = []
+  for (const n of model.value.nodes || []) {
+    const l = n.x - n.w / 2, r = n.x + n.w / 2, t = n.y - n.h / 2, b = n.y + n.h / 2
+    if (l <= x2 && r >= x1 && t <= y2 && b >= y1) nodeIds.push(n.id)
+  }
+  const edgeIdxs = []
+  const edgelist = model.value.edges || []
+  for (let i = 0; i < edgelist.length; i++) {
+    const pts = edgelist[i].points || []
+    if (!pts.length) continue
+    let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity
+    for (const p of pts) { l = Math.min(l, p[0]); r = Math.max(r, p[0]); t = Math.min(t, p[1]); b = Math.max(b, p[1]) }
+    if (l <= x2 && r >= x1 && t <= y2 && b >= y1) edgeIdxs.push(i)
+  }
+  if (!nodeIds.length && !edgeIdxs.length) { clearSelection(); return }
+  const primary = nodeIds.length ? { type: 'node', id: nodeIds[0] } : { type: 'edge', index: edgeIdxs[0] }
+  selected.value = primary
+  const extra = []
+  for (const id of nodeIds.slice(1)) extra.push({ type: 'node', id })
+  for (const idx of edgeIdxs) {
+    if (primary.type === 'edge' && primary.index === idx) continue
+    extra.push({ type: 'edge', index: idx })
+  }
+  extraSelection.value = extra
+}
+
 function nodeAt(x, y, excludeId) {
   const nodes = model.value?.nodes || []
   for (let i = nodes.length - 1; i >= 0; i--) {
     const n = nodes[i]
     if (n.id === excludeId) continue
     if (Math.abs(x - n.x) <= n.w / 2 && Math.abs(y - n.y) <= n.h / 2) return n
+    const lb = labelHitRect(n)
+    if (lb && x >= lb.x && x <= lb.x + lb.width && y >= lb.y && y <= lb.y + lb.height) return n
   }
   return null
 }
@@ -1037,9 +1210,22 @@ function onNodeDown(node, e) {
     }
     return
   }
-  selectNode(node.id)
+  if (e.ctrlKey || e.shiftKey) {
+    e.preventDefault()
+    toggleSelectionItem({ type: 'node', id: node.id })
+    return
+  }
+  const before = selectedNodeIds()
+  const keepMulti = before.length > 1 && before.includes(node.id)
+  if (!keepMulti) selectNode(node.id)
+  const ids = keepMulti ? selectedNodeIds() : [node.id]
+  const group = []
+  for (const id of ids) {
+    const n = model.value?.nodes.find((x) => x.id === id)
+    if (n) group.push({ id, x: n.x, y: n.y })
+  }
   const w = screenToWorld(e.clientX, e.clientY)
-  drag = { id: node.id, offX: w.x - node.x, offY: w.y - node.y, moved: false }
+  drag = { id: node.id, offX: w.x - node.x, offY: w.y - node.y, moved: false, group, baseX: node.x, baseY: node.y }
   wrapEl.value?.setPointerCapture?.(e.pointerId)
 }
 
@@ -1102,7 +1288,7 @@ function addNode() {
     if (!model.value.lifelines) model.value.lifelines = []
     model.value.lifelines.push({ id, x: node.x, y1: node.y + node.h / 2, y2: node.y + node.h / 2 + 0.5 })
   }
-  selected.value = { type: 'node', id }
+  setSelectionList([{ type: 'node', id }])
   sync()
 }
 
@@ -1121,22 +1307,25 @@ function addEdge(fromId, toId, fromPort) {
     avoid: true,
   })
   rerouteEdges()
-  selected.value = { type: 'edge', index: model.value.edges.length - 1 }
+  setSelectionList([{ type: 'edge', index: model.value.edges.length - 1 }])
   sync()
 }
 
 function deleteSelected() {
-  if (!model.value || !selected.value) return
+  if (!model.value || !hasSelection.value) return
+  const nodeIds = selectedNodeIds()
+  const edgeIdxs = selectedEdgeIndexes()
   pushUndo()
-  session.deleteSelection(selected.value)
-  selected.value = null
+  session.deleteMany({ nodes: nodeIds, edges: edgeIdxs })
+  clearSelection()
   sync()
 }
 
 // 复制选中节点（含相连边）到剪贴板。
 function copySelection() {
-  if (!selected.value || selected.value.type !== 'node') return
-  clipboardHas.value = session.copy(selected.value)
+  const ids = selectedNodeIds()
+  if (!ids.length) return
+  clipboardHas.value = ids.length > 1 ? session.copyNodes(ids) : session.copy({ type: 'node', id: ids[0] })
 }
 
 // 时序图：复制/粘贴出来的参与者需补一条生命线，形状与 addNode 一致。
@@ -1156,19 +1345,29 @@ function pasteAt(point) {
   const out = session.paste(point)
   if (!out) return
   appendLifelines(out.nodes)
-  selected.value = { type: 'node', id: out.nodes[0].id }
+  const list = (out.nodes || []).map((n) => ({ type: 'node', id: n.id }))
+  if (list.length) setSelectionList(list)
   rerouteEdges()
   sync()
 }
 
 // 重复选中节点（偏移 16/K，含相连边）。
 function duplicateSelection() {
-  if (!selected.value || selected.value.type !== 'node') return
+  const ids = selectedNodeIds()
+  if (!ids.length) return
   pushUndo()
-  const sel = session.duplicate(selected.value)
-  if (!sel) return
-  appendLifelines(model.value?.nodes.filter((n) => n.id === sel.id))
-  selected.value = sel
+  if (ids.length === 1) {
+    const sel = session.duplicate({ type: 'node', id: ids[0] })
+    if (!sel) return
+    appendLifelines(model.value?.nodes.filter((n) => n.id === sel.id))
+    selected.value = sel
+    extraSelection.value = []
+  } else {
+    const out = session.duplicateNodes(ids)
+    if (!out) return
+    appendLifelines(out.nodes)
+    setSelectionList(out.nodes.map((n) => ({ type: 'node', id: n.id })))
+  }
   rerouteEdges()
   sync()
 }
@@ -1423,6 +1622,61 @@ function labelFont(node) {
   return node.fontSize != null ? Number(node.fontSize) / K : 0.18
 }
 
+// 标签文字尺寸测量（Canvas2D measureText + 按 label/font/宽度 缓存）；无 DOM 时字符宽度兜底。
+const labelMetricCache = new Map()
+let labelMeasureCtx = null
+
+function measureTextWorld(text, fontWorld) {
+  const str = String(text || '')
+  if (typeof document !== 'undefined') {
+    try {
+      if (!labelMeasureCtx) {
+        const canvas = document.createElement('canvas')
+        labelMeasureCtx = canvas.getContext('2d')
+      }
+      if (labelMeasureCtx) {
+        labelMeasureCtx.font = `${Math.max(1, fontWorld * K)}px sans-serif`
+        const px = labelMeasureCtx.measureText(str).width
+        if (px > 0) return px / K
+      }
+    } catch {}
+  }
+  // 兜底：全角按 0.9 字宽、半角按 0.55 字宽
+  let w = 0
+  for (const ch of str) {
+    const c = ch.codePointAt(0) || 0
+    const wide = (c >= 0x1100 && c <= 0x115F) || (c >= 0x2E80 && c <= 0xA4CF) || (c >= 0xAC00 && c <= 0xD7A3) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFE30 && c <= 0xFE4F) || (c >= 0xFF00 && c <= 0xFFEF) || c >= 0x20000
+    w += wide ? fontWorld * 0.9 : fontWorld * 0.55
+  }
+  return w
+}
+
+function labelMetric(node) {
+  if (!node || !node.label) return null
+  const key = `${node.label}|${node.fontSize ?? ''}|${node.w}`
+  let m = labelMetricCache.get(key)
+  if (!m) {
+    const fs = labelFont(node)
+    const lines = wrap(node.label, node.w)
+    let maxW = 0
+    for (const line of lines) maxW = Math.max(maxW, measureTextWorld(line, fs))
+    const w = Math.max(0.25, maxW)
+    const h = (lines.length - 1) * 0.26 + fs * 1.2
+    m = { dx: -w / 2, dy: -fs * 0.85, w, h }
+    labelMetricCache.set(key, m)
+  }
+  return m
+}
+
+function labelHitRect(node) {
+  if (!node || !node.label || editingId.value === node.id) return null
+  const m = labelMetric(node)
+  if (!m) return null
+  return { x: node.x + m.dx, y: labelY(node) + m.dy, width: m.w, height: m.h }
+}
+
+
+
 function emitDocUpdate() {
   if (!model.value) return
   const doc = importedDoc.value || docFromCanvas(model.value, props.data || baseData.value, activeModule.value, props.title)
@@ -1487,7 +1741,9 @@ function syncDocFromModel() {
       label: e.label == null ? '' : String(e.label),
       style: e.style || base.style || (e.dashed ? 'dashed' : 'solid'),
       width: e.width == null ? (base.width || 2) : Number(e.width),
-      color: e.color || base.color || '#C9C2B4',
+      color: e._edited && e._edited.color
+        ? (e.color || branchColor(activeModule.value, e.label) || base.color || '#C9C2B4')
+        : (e.color || base.color || '#C9C2B4'),
       opacity: base.opacity == null ? 100 : Number(base.opacity),
       ...syncCableToDoc(e, base),
       ...(e._edited && e._edited.msgType
@@ -1513,7 +1769,7 @@ function applyImportedDoc(doc, format) {
   importedDoc.value = doc
   model.value = docToCanvas(doc)
   resetSession()
-  selected.value = null
+  clearSelection()
   editingId.value = null
   linkMode.value = false
   linkFrom.value = null
@@ -1641,7 +1897,7 @@ function onKeyDown(e) {
       linkMode.value = false
       linkFrom.value = null
     } else {
-      selected.value = null
+      clearSelection()
     }
     return
   }
@@ -1701,7 +1957,7 @@ watch(
       exportMenuOpen.value = false
       model.value = clonePreview(p)
       resetSession()
-      selected.value = null
+      clearSelection()
       editingId.value = null
       linkMode.value = false
       linkFrom.value = null
@@ -1713,7 +1969,7 @@ watch(
     } else {
       model.value = null
       resetSession()
-      selected.value = null
+      clearSelection()
     }
   },
   { immediate: true },
@@ -1739,7 +1995,7 @@ watch(
     importedDoc.value = doc
     model.value = docToCanvas(doc)
     resetSession()
-    selected.value = null
+    clearSelection()
     editingId.value = null
     linkMode.value = false
     linkFrom.value = null
@@ -1761,9 +2017,14 @@ function onDocClick(e) {
   }
 }
 
+function onWindowResize() {
+  viewportTick.value++
+}
+
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown)
   window.addEventListener('keyup', onKeyUp)
+  window.addEventListener('resize', onWindowResize)
   document.addEventListener('click', onDocClick)
   if (model.value) nextTick(() => fitView())
 })
@@ -1771,6 +2032,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeyDown)
   window.removeEventListener('keyup', onKeyUp)
+  window.removeEventListener('resize', onWindowResize)
   document.removeEventListener('click', onDocClick)
 })
 </script>
@@ -2044,8 +2306,17 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.node-hit {
+.node-hit,
+.label-hit {
   cursor: move;
+}
+
+.marquee-box {
+  fill: rgba(var(--tech-cyan-rgb), 0.06);
+  stroke: var(--tech-cyan);
+  stroke-width: 0.03;
+  stroke-dasharray: 0.12 0.08;
+  pointer-events: none;
 }
 
 .port {
@@ -2200,6 +2471,22 @@ onBeforeUnmount(() => {
 .edge-swatches {
   display: flex;
   gap: 6px;
+}
+
+.edge-default-btn {
+  padding: 2px 8px;
+  font-size: 11px;
+  background: transparent;
+  border: 0.6px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.edge-default-btn.active {
+  border-color: var(--tech-cyan);
+  background: rgba(var(--tech-cyan-rgb), 0.08);
+  color: var(--tech-cyan);
 }
 
 .edge-swatch {

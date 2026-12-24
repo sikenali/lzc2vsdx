@@ -153,6 +153,8 @@ export function renameDoc(id, newTitle, storage) {
   const list = readList(st)
   const hit = list.find((e) => e.id === id)
   if (!hit) return false
-  hit.title = String(newTitle ?? '')
+  const title = String(newTitle ?? '')
+  hit.title = title
+  if (hit.doc && typeof hit.doc === 'object') hit.doc.name = title
   return writeList(st, list)
 }

@@ -41,3 +41,18 @@ test('边标签输入重新捕获编辑对象：Enter 后继续输入再切换�
   assert.match(canvas, /function onEdgeLabelInput\(/)
   assert.match(canvas, /function onEdgeLabelInput\([\s\S]{0,400}edgeLabelEditing\.value = true/)
 })
+
+test('颜色默认项回写：_edited.color 时允许 null 回落分支/默认色', () => {
+  assert.match(canvas, /e\._edited && e\._edited\.color/)
+  assert.match(canvas, /branchColor\(activeModule\.value, e\.label\)/)
+})
+
+test('浮层定位 clamp 保底、resize 追踪、浮层滚滚轮止冒与颜色默认项', () => {
+  assert.match(canvas, /Math\.max\(8,\s*Math\.min\(/)
+  assert.ok(canvas.includes("addEventListener('resize'"))
+  assert.ok(canvas.includes("removeEventListener('resize'"))
+  assert.match(canvas, /@wheel\.stop/)
+  assert.ok(canvas.includes('默认'))
+  assert.match(canvas, /function setEdgeColor\(color\)[\s\S]{0,400}null/)
+  assert.ok(canvas.includes('edgeColorExtra'))
+})

@@ -167,3 +167,56 @@ test('remapIds 返回新 id 且不修改入参', () => {
   assert.notEqual(out[0].id, 'a')
   assert.ok(Math.abs(out[0].x - 1.2) < 1e-9)
 })
+
+test('deleteMany 一次删多节点与多边（含生命线）', () => {
+  const m = {
+    nodes: [{ id: 'a', x: 0, y: 0, w: 1, h: 1 }, { id: 'b', x: 2, y: 0, w: 1, h: 1 }, { id: 'c', x: 4, y: 0, w: 1, h: 1 }, { id: 'd', x: 6, y: 0, w: 1, h: 1 }],
+    edges: [{ id: 'e1', source: 'a', target: 'b' }, { id: 'e2', source: 'c', target: 'd' }, { id: 'e3', source: 'b', target: 'c' }],
+    lifelines: [{ id: 'a' }, { id: 'd' }], fragments: [],
+  }
+  const s = createSession(() => m)
+  s.deleteMany({ nodes: ['a'], edges: [1] })
+  assert.deepEqual(m.nodes.map((n) => n.id), ['b', 'c', 'd'])
+  assert.deepEqual(m.edges.map((e) => e.id), ['e3'])
+  assert.deepEqual(m.lifelines.map((l) => l.id), ['d'])
+})
+
+test('duplicateNodes 复制多节点及相连边并重映射', () => {
+  const m = {
+    nodes: [{ id: 'a', x: 0, y: 0, w: 1, h: 1 }, { id: 'b', x: 2, y: 0, w: 1, h: 1 }, { id: 'c', x: 4, y: 0, w: 1, h: 1 }],
+    edges: [{ id: 'e1', source: 'a', target: 'b' }, { id: 'e2', source: 'a', target: 'c' }],
+    zones: [], lifelines: null, fragments: [],
+  }
+  const s = createSession(() => m)
+  const out = s.duplicateNodes(['a', 'b'])
+  assert.ok(out && out.nodes.length === 2)
+  assert.equal(m.nodes.length, 5)
+  assert.ok(out.nodes.every((n) => n.id !== 'a' && n.id !== 'b'))
+  assert.equal(m.edges.length, 4)
+  const dupInternal = m.edges[2]
+  const dupCross = m.edges[3]
+  assert.equal(dupInternal.source, out.nodes[0].id)
+  assert.equal(dupInternal.target, out.nodes[1].id)
+  assert.equal(dupCross.source, out.nodes[0].id)
+  assert.equal(dupCross.target, 'c')
+  assert.ok(Math.abs(out.nodes[0].x - OFF) < 1e-9)
+})
+
+test('copyNodes/paste 多节点往返重映射', () => {
+  const m = {
+    nodes: [{ id: 'a', x: 0, y: 0, w: 1, h: 1 }, { id: 'b', x: 2, y: 0, w: 1, h: 1 }, { id: 'c', x: 4, y: 0, w: 1, h: 1 }],
+    edges: [{ id: 'e1', source: 'a', target: 'b' }, { id: 'e2', source: 'a', target: 'c' }],
+    zones: [], lifelines: null, fragments: [],
+  }
+  const s = createSession(() => m)
+  assert.equal(s.copyNodes(['a', 'b']), true)
+  const out = s.paste({ x: 1, y: 1 })
+  assert.equal(out.nodes.length, 2)
+  assert.equal(m.nodes.length, 5)
+  assert.equal(m.edges.length, 4)
+  const copiedInternal = m.edges[2]
+  const copiedCross = m.edges[3]
+  assert.ok(copiedInternal.source !== 'a' && copiedInternal.target !== 'b')
+  assert.equal(copiedCross.target, 'c')
+  assert.ok(Math.abs(out.nodes[0].x - (1 + OFF)) < 1e-9)
+})

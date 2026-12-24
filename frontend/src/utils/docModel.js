@@ -11,6 +11,7 @@ import {
   docMsgToCanvas,
   canvasMsgToDoc,
   cable,
+  branchColor,
 } from './diagramMeta.js'
 
 export const K = 72
@@ -206,7 +207,7 @@ export function normalizeDoc(raw, fallbackModule = 'flowchart') {
         label: e.label == null ? '' : String(e.label),
         style,
         width: e.width == null ? (cableDef ? cableDef.width : 2) : Number(e.width),
-        color: e.color || (cableDef ? cableDef.color : PALETTE['--diagram-line']),
+        color: e.color || (cableDef ? cableDef.color : (branchColor(module, e.label) || PALETTE['--diagram-line'])),
         opacity: e.opacity == null ? 100 : Number(e.opacity),
         arrow: normalizeArrow(e.arrow),
         seqY: e.seqY == null ? null : Number(e.seqY),
@@ -262,7 +263,7 @@ export function docFromCanvas(model, baseData, diagramType, title) {
     cableType: e.cableType || null,
     ...(e.msgType ? { msgType: canvasMsgToDoc(e.msgType) } : {}),
     width: e.width == null ? 2 : Number(e.width),
-    color: resolveColor(e.color, PALETTE['--diagram-line']),
+    color: e.color ? resolveColor(e.color, PALETTE['--diagram-line']) : (branchColor(module, e.label) || PALETTE['--diagram-line']),
     opacity: e.opacity == null ? 100 : Number(e.opacity),
     arrow: normalizeArrow(e.arrow),
     route: e.route || 'curve',
@@ -324,7 +325,7 @@ export function docToCanvas(doc) {
         cableType: normalizeCable(e.cableType),
         msgType: e.msgType != null ? docMsgToCanvas(e.msgType) : (module === 'sequence' ? 'sync' : null),
         width: e.width != null ? Number(e.width) : (cableDef ? cableDef.width : 2),
-        color: e.color ? resolveColor(e.color, PALETTE['--diagram-line']) : (cableDef ? cableDef.color : PALETTE['--diagram-line']),
+        color: e.color ? resolveColor(e.color, PALETTE['--diagram-line']) : (cableDef ? cableDef.color : (branchColor(module, e.label) || PALETTE['--diagram-line'])),
         opacity: e.opacity == null ? 100 : Number(e.opacity),
         arrow: normalizeArrow(e.arrow),
         route: e.route || 'curve',

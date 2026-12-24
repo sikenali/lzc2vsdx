@@ -120,6 +120,47 @@ export function createSession(getModel, { snap = true, K: k = K } = {}) {
     return { type: 'node', id: nodes[0].id }
   }
 
+  // 多节点复制：ids 为节点 id 数组；复制节点及至少一端在集合内的相连边。
+  function copyNodes(ids) {
+    const m = model()
+    if (!m || !Array.isArray(ids) || !ids.length) return false
+    const wanted = new Set(ids)
+    const found = (m.nodes || []).filter((n) => wanted.has(n.id))
+    if (!found.length) return false
+    const copied = remapNodes(found, offset)
+    const idMap = new Map(found.map((n, i) => [n.id, copied[i].id]))
+    const valid = new Set([...((m.nodes || []).map((n) => n.id)), ...copied.map((n) => n.id)])
+    const edges = remapEdges(
+      (m.edges || []).filter((e) => wanted.has(e.source) || wanted.has(e.target)),
+      idMap,
+      valid,
+      offset,
+    )
+    clipboard = { nodes: copied, edges }
+    return true
+  }
+
+  // 多节点重复：复制多节点及相连边并直接落回模型，返回 { nodes }。
+  function duplicateNodes(ids) {
+    const m = model()
+    if (!m || !Array.isArray(ids) || !ids.length) return null
+    const wanted = new Set(ids)
+    const found = (m.nodes || []).filter((n) => wanted.has(n.id))
+    if (!found.length) return null
+    const nodes = remapNodes(found, offset)
+    const idMap = new Map(found.map((n, i) => [n.id, nodes[i].id]))
+    const valid = new Set([...((m.nodes || []).map((n) => n.id)), ...nodes.map((n) => n.id)])
+    const edges = remapEdges(
+      (m.edges || []).filter((e) => wanted.has(e.source) || wanted.has(e.target)),
+      idMap,
+      valid,
+      offset,
+    )
+    m.nodes = [...(m.nodes || []), ...nodes]
+    if (edges.length) m.edges = [...(m.edges || []), ...edges]
+    return { nodes }
+  }
+
   // 复制选中节点与相连边到剪贴板；无选中返回 false。
   function copy(selection) {
     const m = model()
@@ -169,6 +210,17 @@ export function createSession(getModel, { snap = true, K: k = K } = {}) {
     }
   }
 
+  // 多选删除：nodes 为节点 id 数组，edges 为按原数组索引的数组；一次移除。
+  function deleteMany(selection) {
+    const m = model()
+    if (!m) return
+    const nodeIds = new Set((selection && selection.nodes) || [])
+    const edgeIdx = new Set((selection && selection.edges) || [])
+    m.nodes = (m.nodes || []).filter((n) => !nodeIds.has(n.id))
+    m.edges = (m.edges || []).filter((e, i) => !edgeIdx.has(i) && !nodeIds.has(e.source) && !nodeIds.has(e.target))
+    if (Array.isArray(m.lifelines)) m.lifelines = m.lifelines.filter((l) => !nodeIds.has(l.id))
+  }
+
   function snapValue(v) {
     if (!snapOn) return v
     return Math.round(v / grid) * grid
@@ -178,7 +230,7 @@ export function createSession(getModel, { snap = true, K: k = K } = {}) {
     pushUndo, undo, redo,
     get canUndo() { return undoStack.length > 0 },
     get canRedo() { return redoStack.length > 0 },
-    duplicate, copy, paste, deleteSelection,
+    duplicate, duplicateNodes, copy, copyNodes, paste, deleteSelection, deleteMany,
     snapValue,
     setSnap(on) { snapOn = !!on },
     getSnap() { return snapOn },

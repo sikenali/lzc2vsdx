@@ -48,7 +48,7 @@ export function documentPath(node) {
 export function labelPoint(edge) {
   const pts = edge.points || []
   if (!pts.length) return { x: 0, y: 0 }
-  if (edge.msgType === 'self' && pts.length === 4) {
+  if ((edge.msgType === 'self' || edge.source === edge.target) && pts.length === 4) {
     return { x: pts[0][0] + 1.0, y: pts[0][1] + 0.08 }
   }
   if (pts.length === 2) {

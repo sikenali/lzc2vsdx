@@ -24,7 +24,7 @@ test('storedDoc watcher 精确载入步骤与顺序', () => {
   assert.ok(seg.includes('importedDoc.value = doc'))
   assert.ok(seg.includes('model.value = docToCanvas(doc)'))
   assert.ok(seg.includes('resetSession()'))
-  assert.ok(seg.includes('selected.value = null'))
+  assert.ok(seg.includes('clearSelection()') || seg.includes('selected.value = null'))
   assert.ok(seg.includes('nextTick(() => fitView())'))
   assert.ok(seg.includes('emitDocUpdate()'))
   assert.match(seg, /importedDoc\.value = doc[\s\s]{0,120}model\.value = docToCanvas/)

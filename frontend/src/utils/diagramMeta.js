@@ -74,6 +74,15 @@ export function normalizeArrow(v) {
   return k === 'none' || k === 'end' || k === 'start' || k === 'both' ? k : 'end'
 }
 
+// 流程图 是/否 分支缺省色（仅 flowchart 且未显式指定颜色时使用）。
+export function branchColor(module, label) {
+  if (module !== 'flowchart') return null
+  const t = String(label ?? '').trim()
+  if (t === '是') return '#16A34A'
+  if (t === '否') return '#DC2626'
+  return null
+}
+
 // doc 词汇 → 原生四态（供 docToCanvas）；未知/空 → sync。
 export function docMsgToCanvas(v) {
   return normalizeMsgType(v)
