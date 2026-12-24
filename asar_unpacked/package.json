@@ -1,0 +1,6 @@
+{
+  "name": "tuopu-studio",
+  "version": "2.0.0",
+  "description": "拓扑图与业务流程图绘图工具",
+  "main": "main.js"
+}

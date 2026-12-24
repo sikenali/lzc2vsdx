@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Topology Studio · 五合一可视化绘图工作台</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="brand">
+    <div class="brand-mark">
+      <svg viewBox="0 0 32 32" width="26" height="26">
+        <circle cx="16" cy="6" r="3.2" fill="#fff"/>
+        <circle cx="6" cy="25" r="3.2" fill="#fff"/>
+        <circle cx="26" cy="25" r="3.2" fill="#fff"/>
+        <path d="M14.5 8.6 L7.6 22 M17.5 8.6 L24.4 22 M9.2 25 H22.8" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <div class="brand-title">可视化绘图工作台</div>
+      <div class="brand-sub">Topology Studio · 5 in 1</div>
+    </div>
+  </div>
+
+  <nav class="module-tabs" aria-label="模块切换">
+    <button class="module-tab active" data-module="topology">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M12 3v4m0 10v4M5 12H3m18 0h-2M6.3 6.3 4.9 4.9m14.2 14.2-1.4-1.4M17.7 6.3l1.4-1.4M4.9 19.1l1.4-1.4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><rect x="9" y="9" width="6" height="6" rx="1.5" fill="currentColor"/></svg>
+      拓扑图绘图
+    </button>
+    <button class="module-tab" data-module="flow">
+      <svg viewBox="0 0 24 24" width="17" height="17"><rect x="2.5" y="8" width="6" height="6" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="15.5" y="8" width="6" height="6" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 11h7" stroke="currentColor" stroke-width="1.8"/><path d="m13 8.5 2.5 2.5L13 13.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      业务流程图
+    </button>
+    <button class="module-tab" data-module="arch">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="m12 3 9 5-9 5-9-5 9-5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m3 12 9 5 9-5M3 16.5l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      架构图
+    </button>
+    <button class="module-tab" data-module="sequence">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M5 3v18M12 3v18M19 3v18" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.5 2.5"/><rect x="2" y="3" width="6" height="4" rx="1" fill="currentColor" opacity=".85"/><rect x="9" y="3" width="6" height="4" rx="1" fill="currentColor" opacity=".85"/><rect x="16" y="3" width="6" height="4" rx="1" fill="currentColor" opacity=".85"/><path d="M5 11h7m0 0-2.5-2M12 11l-2.5 2M12 17H5m0 0 2.5-2M5 17l2.5 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      时序图
+    </button>
+    <button class="module-tab" data-module="mind">
+      <svg viewBox="0 0 24 24" width="17" height="17"><rect x="2" y="9" width="7" height="6" rx="3" fill="currentColor"/><rect x="15" y="2" width="7" height="5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="9" width="7" height="5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="16" width="7" height="5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 12h3c2 0 1-6 3-7M12 12h3c2 0 1 6 3 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      思维导图
+    </button>
+  </nav>
+
+  <div class="header-actions">
+    <button class="btn btn-ghost" id="btnNew" title="新建画布">
+      <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>新建
+    </button>
+    <button class="btn btn-ghost" id="btnSave" title="保存到本地">
+      <svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 4h11l3 3v13H5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 4v6h8V4M8 20v-6h8v6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>保存
+    </button>
+    <div class="export-wrap">
+      <button class="btn btn-ghost" id="btnExport" title="导出图片或可编辑拓扑文件">
+        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>导出 <span class="caret">▾</span>
+      </button>
+      <div class="export-menu" id="exportMenu">
+        <div class="export-menu-title">导出格式</div>
+        <button data-format="png"><b>PNG 图片</b><small>高清位图，便于分享</small></button>
+        <button data-format="svg"><b>SVG 矢量图</b><small>无损缩放，矢量编辑</small></button>
+        <button data-format="drawio"><b>Draw.io 拓扑文件</b><small>diagrams.net 中可编辑</small></button>
+        <button data-format="graphml"><b>GraphML 拓扑文件</b><small>yEd 等工具中可编辑</small></button>
+        <button data-format="vdx"><b>Visio VDX 文件</b><small>Visio 中可编辑</small></button>
+        <button data-format="json"><b>JSON 图纸备份</b><small>可重新导入本工具</small></button>
+      </div>
+    </div>
+    <button class="btn btn-ghost" id="btnImport" title="导入图纸：JSON 备份 / SVG / Draw.io / GraphML / Visio VDX">
+      <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 15V3m0 0 4 4m-4-4L8 7M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>导入
+    </button>
+    <button class="btn btn-primary" id="btnHelp" title="使用帮助">
+      <svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 9a2.6 2.6 0 1 1 4.2 2c-.9.7-1.7 1.2-1.7 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17" r="1" fill="currentColor"/></svg>帮助
+    </button>
+  </div>
+</header>
+
+<div class="elev-tip" id="elevTip" style="display:none">
+  <span>⚠ 当前以「管理员身份」运行：搜狗 / QQ 等第三方输入法可能无法在窗口中输入中文。若改名时打不出字，请关闭后直接双击正常启动（本工具不需要管理员权限）。</span>
+  <button id="elevTipClose" title="关闭提示">×</button>
+</div>
+
+<div class="toolbar">
+  <div class="tool-group">
+    <button class="tool-btn" id="btnUndo" title="撤销 (Ctrl+Z)">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12" transform="translate(0,-4)" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="tool-btn" id="btnRedo" title="重做 (Ctrl+Y)">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12" transform="translate(0,-4)" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <span class="tool-sep"></span>
+    <button class="tool-btn" id="btnDelete" title="删除选中 (Delete)">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v6m4-6v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="tool-btn" id="btnDuplicate" title="复制选中 (Ctrl+D)">
+      <svg viewBox="0 0 24 24" width="17" height="17"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+    </button>
+    <button class="tool-btn" id="btnRename" title="重命名选中图标 (F2 / 双击图标)">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="m4 20 1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m14.5 6.5 3 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <button class="tool-btn" id="btnPreviewMode" title="预览模式：锁定画布，仅可查看、平移与缩放（Esc 退出）">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M2.5 12s3.5-6.2 9.5-6.2S21.5 12 21.5 12s-3.5 6.2-9.5 6.2S2.5 12 2.5 12z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.7" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+    </button>
+    <span class="tool-sep"></span>
+    <button class="tool-btn tool-btn-danger" id="btnClear" title="一键清空当前模块画布（弹窗二次确认）">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v6m4-6v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+
+  <div class="tool-group">
+    <button class="tool-btn" id="btnZoomOut" title="缩小">
+      <svg viewBox="0 0 24 24" width="17" height="17"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11h6M16.5 16.5 21 21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <span class="zoom-label" id="zoomLabel">100%</span>
+    <button class="tool-btn" id="btnZoomIn" title="放大">
+      <svg viewBox="0 0 24 24" width="17" height="17"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11h6M11 8v6M16.5 16.5 21 21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <button class="tool-btn" id="btnZoomFit" title="适应画布">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5m11-5v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <span class="tool-sep"></span>
+    <button class="tool-btn active" id="btnGrid" title="切换网格">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+    </button>
+    <button class="tool-btn active" id="btnAvoid" title="交叉避障线：交叉处半圆绕行（仅拓扑图）">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M2 17h20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3 5h6a3 3 0 0 1 3 3v1a3 3 0 0 0 6 0V5h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <span class="tool-sep"></span>
+    <button class="tool-btn" id="btnZone" title="添加网络区域框（局域网/城域网/广域网）">
+      <svg viewBox="0 0 24 24" width="17" height="17"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="4 3"/><path d="M7 9h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <button class="tool-btn context-tool" id="btnAddParticipant" title="添加时序图参与者" style="display:none">
+      <svg viewBox="0 0 24 24" width="17" height="17"><circle cx="12" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 20v-3a6 6 0 0 1 12 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19 5v6m-3-3h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <button class="tool-btn context-tool" id="btnAddMessage" title="添加时序图消息" style="display:none">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M3 8h16m0 0-4-4m4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 17H5m0 0 4-4m-4 4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="tool-btn context-tool" id="btnAddChild" title="为选中主题添加子主题" style="display:none">
+      <svg viewBox="0 0 24 24" width="17" height="17"><rect x="2" y="9" width="8" height="6" rx="3" fill="currentColor" opacity=".85"/><rect x="15" y="3" width="7" height="5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="16" width="7" height="5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 12h2c2 0 1-6 3-6M12 12h2c2 0 1 6 3 6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M18.5 5v3M17 6.5h3" stroke="currentColor" stroke-width="1.4"/></svg>
+    </button>
+    <button class="tool-btn context-tool" id="btnAutoLayout" title="自动整理思维导图布局" style="display:none">
+      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 4v6h6M20 20v-6h-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 10a8 8 0 0 1 14-4M20 14a8 8 0 0 1-14 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><rect x="9" y="9" width="6" height="6" rx="2" fill="currentColor"/></svg>
+    </button>
+  </div>
+
+  <div class="tool-group tool-group-right">
+    <label class="switch-label"><input type="checkbox" id="chkSnap" checked><span></span>对齐网格</label>
+    <span class="tool-sep"></span>
+    <span class="doc-name" id="docName">未命名图纸</span>
+  </div>
+</div>
+
+<main class="workspace">
+  <!-- 左侧形状面板 -->
+  <aside class="palette panel">
+    <div class="panel-head">
+      <span class="panel-title">形状库</span>
+      <span class="panel-hint" id="paletteHint">拖拽或单击添加</span>
+    </div>
+    <div class="palette-search-wrap">
+      <svg viewBox="0 0 24 24" width="13" height="13"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <input type="text" id="paletteSearch" class="palette-search" placeholder="搜索设备 / 形状…" autocomplete="off">
+    </div>
+    <div class="template-box" id="templateBox">
+      <div class="template-title"><b id="templateTitleText">拓扑结构模板</b><span>☆ 设为默认 · 可自由修改</span></div>
+      <div class="template-list" id="templateList"></div>
+    </div>
+    <div class="palette-body" id="palette"></div>
+    <div class="palette-tip">
+      <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="7.8" r="1" fill="currentColor"/></svg>
+      拖到画布，或单击快速添加
+    </div>
+  </aside>
+
+  <!-- 中间画布 -->
+  <section class="canvas-wrap" id="canvasWrap">
+    <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
+      <defs id="svgDefs">
+        <pattern id="gridSmall" width="20" height="20" patternUnits="userSpaceOnUse">
+          <circle cx="1" cy="1" r="1" fill="#CBD5E1"/>
+        </pattern>
+        <pattern id="gridBig" width="100" height="100" patternUnits="userSpaceOnUse">
+          <rect width="100" height="100" fill="url(#gridSmall)"/>
+          <path d="M100 0 H0 V100" fill="none" stroke="#E2E8F0" stroke-width="1"/>
+        </pattern>
+      </defs>
+      <g id="viewport">
+        <rect id="gridBg" x="-5000" y="-5000" width="10000" height="10000" fill="url(#gridBig)"/>
+        <g id="zonesLayer"></g>
+        <g id="lifelinesLayer"></g>
+        <g id="edgesLayer"></g>
+        <g id="nodesLayer"></g>
+        <g id="overlayLayer"></g>
+      </g>
+    </svg>
+    <div class="canvas-empty" id="canvasEmpty">
+      <svg viewBox="0 0 24 24" width="34" height="34"><rect x="3" y="3" width="8" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="13" y="13" width="8" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 7h4a2 2 0 0 1 2 2v4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+      <div>从左侧拖入形状开始绘图</div>
+      <small>拖动节点边缘的连接点可以创建连线</small>
+    </div>
+    <div class="canvas-legend" id="canvasLegend">
+      <div class="legend-row"><span class="legend-name">网络层级</span>
+        <span class="legend-item"><i style="background:#16A34A"></i>局域网</span>
+        <span class="legend-item"><i style="background:#2563EB"></i>城域网</span>
+        <span class="legend-item"><i style="background:#7C3AED"></i>广域网</span>
+      </div>
+      <div class="legend-row"><span class="legend-name">组网域</span>
+        <span class="legend-item"><i style="background:#2563EB"></i>公网</span>
+        <span class="legend-item"><i style="background:#16A34A"></i>专网</span>
+        <span class="legend-item"><i style="background:#EA580C"></i>WiFi</span>
+      </div>
+    </div>
+    <div class="canvas-status" id="canvasStatus">就绪</div>
+  </section>
+
+  <!-- 右侧属性面板 -->
+  <aside class="properties panel" id="propertiesPanel">
+    <div class="panel-head">
+      <span class="panel-title">属性</span>
+      <span class="panel-hint" id="selTypeHint">未选中</span>
+    </div>
+
+    <div class="props-empty" id="propsEmpty">
+      <svg viewBox="0 0 24 24" width="30" height="30"><path d="M4 17 15 6l3 3L7 20H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m13 8 3 3" stroke="currentColor" stroke-width="1.5"/></svg>
+      <p>选中图形或连线<br>即可在此编辑属性</p>
+    </div>
+
+    <div class="props-body" id="propsBody" style="display:none">
+
+      <!-- 通用：名称 / 标签 -->
+      <section class="prop-section" id="secLabel">
+        <div class="prop-section-title" id="secLabelTitle">图标名称</div>
+        <div class="rename-row">
+          <input type="text" id="propLabel" class="prop-input" placeholder="输入图标名称…" autocomplete="off">
+          <button type="button" class="btn-rename-inline" id="btnRenameInline" title="在画布上就地修改名称">
+            <svg viewBox="0 0 24 24" width="13" height="13"><path d="m4 20 1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>改名
+          </button>
+        </div>
+        <p class="prop-hint">改名入口：<b>单击名称文字</b>（时序图点底部参与者名也可以）、双击图标、选中后点左上角<span class="badge-dot">铅笔</span>、右键图标、或按 <kbd>F2</kbd>。</p>
+        <div class="prop-row">
+          <label class="prop-field">字号
+            <input type="number" id="propFontSize" class="prop-input" min="9" max="36" value="13">
+          </label>
+          <label class="prop-field">文字色
+            <input type="color" id="propTextColor" class="color-input" value="#0F172A">
+          </label>
+        </div>
+      </section>
+
+      <!-- 网络层级 / 组网域 -->
+      <section class="prop-section" id="secNetwork">
+        <div class="prop-section-title">网络归属</div>
+        <span class="mini-label">网络层级</span>
+        <div class="scope-grid" id="scopeGrid">
+          <button data-scope="" class="active">不限</button>
+          <button data-scope="lan">局域网</button>
+          <button data-scope="man">城域网</button>
+          <button data-scope="wan">广域网</button>
+        </div>
+        <span class="mini-label" style="margin-top:12px">组网域</span>
+        <div class="domain-grid" id="domainGrid">
+          <button data-domain="" class="active">不限</button>
+          <button data-domain="public">公网</button>
+          <button data-domain="private">专网</button>
+          <button data-domain="wifi">WiFi</button>
+        </div>
+      </section>
+
+      <!-- 区域框属性 -->
+      <section class="prop-section" id="secZoneStyle">
+        <div class="prop-section-title">网络区域</div>
+        <label class="prop-field full">区域名称
+          <input type="text" id="propZoneName" class="prop-input" value="局域网 LAN">
+        </label>
+        <span class="mini-label" style="margin-top:12px">网络层级</span>
+        <div class="scope-grid" id="zoneScopeGrid">
+          <button data-scope="lan">局域网</button>
+          <button data-scope="man">城域网</button>
+          <button data-scope="wan">广域网</button>
+        </div>
+      </section>
+
+      <!-- 架构图：所属分层 -->
+      <section class="prop-section" id="secArch" style="display:none">
+        <div class="prop-section-title">架构分层</div>
+        <label class="prop-field full">所属分层
+          <select id="propArchLayer" class="prop-input"><option value="">不指定</option></select>
+        </label>
+        <p class="prop-note">使用工具栏「分层」按钮在画布上绘制分层带，再把组件归入对应层级。</p>
+      </section>
+
+      <!-- 思维导图：主题设置 -->
+      <section class="prop-section" id="secMind" style="display:none">
+        <div class="prop-section-title">主题设置</div>
+        <span class="mini-label">分支配色</span>
+        <div class="branch-grid" id="branchGrid">
+          <button data-branch="#4F46E5" style="--bc:#4F46E5"></button>
+          <button data-branch="#0EA5E9" style="--bc:#0EA5E9"></button>
+          <button data-branch="#16A34A" style="--bc:#16A34A"></button>
+          <button data-branch="#F59E0B" style="--bc:#F59E0B"></button>
+          <button data-branch="#DB2777" style="--bc:#DB2777"></button>
+          <button data-branch="#7C3AED" style="--bc:#7C3AED"></button>
+        </div>
+        <button class="btn btn-soft-block" id="btnAddChildProp" style="margin-top:12px">
+          <svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>添加子主题
+        </button>
+      </section>
+
+      <!-- 时序图：消息设置 -->
+      <section class="prop-section" id="secMessage" style="display:none">
+        <div class="prop-section-title">消息设置</div>
+        <span class="mini-label">消息类型</span>
+        <div class="message-grid" id="msgTypeGrid">
+          <button data-msg="call" class="active">调用 →</button>
+          <button data-msg="return">返回 ⇢</button>
+          <button data-msg="self">自调用 ↻</button>
+        </div>
+        <label class="prop-field full">消息位置（Y 坐标）
+          <input type="number" id="propSeqY" class="prop-input" min="110" max="2000" step="10" value="160">
+        </label>
+        <p class="prop-note">也可以直接在画布上上下拖动消息箭头调整先后顺序。</p>
+      </section>
+
+      <!-- 节点填充 -->
+      <section class="prop-section" id="secNodeStyle">
+        <div class="prop-section-title">外观</div>
+        <div class="prop-row">
+          <label class="prop-field">填充色
+            <input type="color" id="propFill" class="color-input" value="#DBEAFE">
+          </label>
+          <label class="prop-field">边框色
+            <input type="color" id="propStroke" class="color-input" value="#2563EB">
+          </label>
+        </div>
+        <label class="prop-field full">边框粗细
+          <input type="range" id="propNodeBorder" min="0" max="6" step="1" value="2">
+          <span class="range-value" id="propNodeBorderVal">2px</span>
+        </label>
+      </section>
+
+      <!-- 线缆类型（拓扑/流程/架构）：预设颜色与粗细 -->
+      <section class="prop-section" id="secCable">
+        <div class="prop-section-title">线缆类型</div>
+        <div class="cable-grid" id="cableTypeGrid">
+          <button class="cable-btn active" data-cable="ethernet" title="网线：蓝色 · 2px"><i style="background:#2563EB"></i><span>网线</span></button>
+          <button class="cable-btn" data-cable="fiber" title="光纤：橙色 · 3px"><i style="background:#F59E0B"></i><span>光纤</span></button>
+          <button class="cable-btn" data-cable="optical" title="光缆：绿色 · 4px"><i style="background:#16A34A"></i><span>光缆</span></button>
+          <button class="cable-btn" data-cable="" title="自定义颜色与粗细"><i style="background:linear-gradient(90deg,#2563EB,#F59E0B,#16A34A)"></i><span>自定义</span></button>
+        </div>
+        <label class="check-row" id="chkAvoidRow"><input type="checkbox" id="chkAvoid" checked><span>交叉处半圆避让</span></label>
+      </section>
+
+      <!-- 连线样式 -->
+      <section class="prop-section" id="secLineStyle">
+        <div class="prop-section-title">线条样式</div>
+        <div class="prop-field full">
+          <div class="line-style-grid" id="lineStyleGrid">
+            <button class="line-style-btn active" data-style="solid" title="实线"><svg viewBox="0 0 40 12" width="40" height="12"><line x1="2" y1="6" x2="38" y2="6" stroke="currentColor" stroke-width="2.5"/></svg></button>
+            <button class="line-style-btn" data-style="dashed" title="虚线"><svg viewBox="0 0 40 12" width="40" height="12"><line x1="2" y1="6" x2="38" y2="6" stroke="currentColor" stroke-width="2.5" stroke-dasharray="7 5"/></svg></button>
+            <button class="line-style-btn" data-style="dotted" title="点线"><svg viewBox="0 0 40 12" width="40" height="12"><line x1="2" y1="6" x2="38" y2="6" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6"/></svg></button>
+          </div>
+        </div>
+        <div class="prop-field full" id="routeWrap">
+          <span class="mini-label">走线方式</span>
+          <div class="arrow-grid" id="routeGrid">
+            <button class="arrow-btn active" data-route="curve" title="平滑曲线（默认）">曲线</button>
+            <button class="arrow-btn" data-route="straight" title="两点间直线">直线</button>
+            <button class="arrow-btn" data-route="orthogonal" title="90° 直角拐弯折线">折线</button>
+          </div>
+        </div>
+        <label class="prop-field full">线条粗细
+          <input type="range" id="propWidth" min="1" max="10" step="1" value="2">
+          <span class="range-value" id="propWidthVal">2px</span>
+        </label>
+        <div class="prop-row">
+          <label class="prop-field">线条颜色
+            <input type="color" id="propLineColor" class="color-input" value="#475569">
+          </label>
+          <label class="prop-field">透明度
+            <input type="range" id="propOpacity" min="10" max="100" step="5" value="100">
+            <span class="range-value" id="propOpacityVal">100%</span>
+          </label>
+        </div>
+        <div class="prop-field full" id="arrowWrap">
+          <span class="mini-label">箭头方向</span>
+          <div class="arrow-grid" id="arrowGrid">
+            <button class="arrow-btn" data-arrow="none">无</button>
+            <button class="arrow-btn active" data-arrow="end">单向 →</button>
+            <button class="arrow-btn" data-arrow="both">双向 ↔</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="prop-section prop-actions">
+        <button class="btn btn-danger-block" id="btnDeleteSelected">
+          <svg viewBox="0 0 24 24" width="15" height="15"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>删除选中
+        </button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<!-- 图纸管理弹窗 -->
+<div class="modal-mask" id="docModal" style="display:none">
+  <div class="modal">
+    <div class="modal-head">
+      <span>我的图纸</span>
+      <button class="modal-close" id="docModalClose">&times;</button>
+    </div>
+    <div class="modal-body" id="docList"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="btnDocNew">新建图纸</button>
+      <span class="modal-foot-hint">图纸自动保存在浏览器本地</span>
+    </div>
+  </div>
+</div>
+
+<!-- 二次确认弹窗（清空画布） -->
+<div class="modal-mask" id="confirmModal" style="display:none">
+  <div class="modal modal-confirm" role="alertdialog" aria-modal="true">
+    <div class="modal-head">
+      <span id="confirmTitle">确认清空</span>
+      <button class="modal-close" id="confirmClose" aria-label="关闭">&times;</button>
+    </div>
+    <div class="modal-body" id="confirmMessage"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="confirmCancel">取消</button>
+      <button class="btn btn-danger-solid" id="confirmYes">确认清空</button>
+    </div>
+  </div>
+</div>
+
+<!-- 输入弹窗（图纸重命名等；Electron 渲染进程不支持 window.prompt） -->
+<div class="modal-mask" id="promptModal" style="display:none">
+  <div class="modal modal-confirm" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <span id="promptTitle">请输入</span>
+      <button class="modal-close" id="promptClose" aria-label="关闭">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="text" id="promptInput" class="prop-input" style="width:100%;box-sizing:border-box" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="promptCancel">取消</button>
+      <button class="btn btn-primary" id="promptYes">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 帮助弹窗 -->
+<div class="modal-mask" id="helpModal" style="display:none">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <span>使用帮助</span>
+      <button class="modal-close" id="helpModalClose">&times;</button>
+    </div>
+    <div class="modal-body help-body">
+      <div class="help-grid">
+        <div class="help-card"><h4>① 添加形状</h4><p>从左侧形状库<strong>拖拽</strong>到画布，或<strong>单击</strong>形状快速添加到画布中央。顶部可切换<strong>拓扑图 / 业务流程图 / 架构图 / 时序图 / 思维导图</strong>五大模块，图纸内容相互独立。</p></div>
+        <div class="help-card"><h4>② 移动与连线</h4><p>拖动形状本身可移动位置。鼠标悬停形状时会出现 <b>4 个连接点</b>，从连接点按住拖到另一个形状即可创建连线。</p></div>
+        <div class="help-card"><h4>③ 样式修饰</h4><p>选中形状或连线后，在右侧属性面板调整<strong>颜色、粗细、线型、文字</strong>，实现层次区分。架构图与时序图还可设置箭头方向。</p></div>
+        <div class="help-card"><h4>④ 快捷键</h4><p><kbd>Delete</kbd> 删除 · <kbd>Ctrl+Z</kbd> 撤销 · <kbd>Ctrl+Y</kbd> 重做 · <kbd>Ctrl+D</kbd> 复制 · <kbd>Ctrl</kbd>+滚轮 缩放 · 双击形状编辑文字。</p></div>
+        <div class="help-card"><h4>⑤ 保存与分享</h4><p>点击「保存」存入浏览器本地，点击图纸名可打开「我的图纸」管理多个方案；「导出」支持图片与多种可编辑拓扑文件格式；「导入」支持 <strong>JSON / SVG / Draw.io / GraphML / Visio VDX</strong>（图片除外），导出后再导入可无损继续编辑。</p></div>
+        <div class="help-card"><h4>⑥ 画布操作</h4><p>按住 <kbd>空格</kbd> 拖动画布，或按住<strong>鼠标中键</strong>拖动平移；工具栏可缩放、适应画布、切换网格。</p></div>
+        <div class="help-card"><h4>⑦ 线缆与避障线</h4><p>拓扑图中选中连线，可在<strong>线缆类型</strong>一键切换网线（蓝 2px）、光纤（橙 3px）、光缆（绿 4px），也可自定义颜色与粗细。线条交叉时自动用<strong>半圆形绕线</strong>跨越，工具栏的避障按钮可全局开关。</p></div>
+        <div class="help-card"><h4>⑧ 建网与拓扑模板</h4><p>左侧「拓扑结构模板」可一键生成<strong>星型 / 总线型 / 环形 / 树形 / 网状型</strong>以及公网+专网+WiFi 混合组网。工具栏的区域按钮可添加<strong>局域网 / 城域网 / 广域网</strong>框，选中节点或连线后在「网络归属」中标记公网、专网或 WiFi。</p></div>
+        <div class="help-card"><h4>⑨ 多格式导出</h4><p>点击「导出」可选择 <strong>PNG 图片、SVG 矢量图</strong>，或 <strong>Draw.io (.drawio)、GraphML (.graphml)、Visio VDX (.vdx)</strong> 可编辑拓扑文件，以及可再次导入本工具的 JSON 备份。<br>以上除 PNG 图片外，全部格式都可直接「导入」回本工具继续编辑。</p></div>
+        <div class="help-card"><h4>⑩ 架构图</h4><p>用「分层」工具在画布绘制<strong>接入层 / 服务层 / 数据层</strong>等分层带，拖入网关、微服务、消息队列、缓存、数据库等组件，连接后可标注 HTTP、SQL、MQ 等调用说明。选中组件可在右侧指定所属分层。</p></div>
+        <div class="help-card"><h4>⑪ 时序图</h4><p>拖入用户、边界、服务、数据库等参与者，从参与者边缘的连接点拖出即可<strong>创建消息</strong>。选中消息可切换<strong>调用 / 返回 / 自调用</strong>样式，并可直接上下拖动箭头调整发生顺序。</p></div>
+        <div class="help-card"><h4>⑫ 思维导图</h4><p>从中心主题开始，选中主题后点击工具栏「+ 子主题」或右侧「添加子主题」即可创建下一级。分支自动配色与布局；可拖动主题自由调整，点击「自动整理」一键重新排版。支持删除主题时自动清理子主题。</p></div>
+        <div class="help-card"><h4>⑬ 流程图模板与默认加载</h4><p>切换到「业务流程图」后，左侧形状库上方提供<strong>顺序流程 / 审批流程 / 循环处理 / 跨部门协作 / 异常处理 / 并行任务</strong>六套模板，生成后全部可自由编辑。点击模板右上角 <strong>☆</strong> 设为默认，之后<strong>新建图纸或首次打开</strong>会自动加载该模板；再点一次 ★ 取消默认。</p></div>
+        <div class="help-card"><h4>⑭ 一键清空画布</h4><p>工具栏<strong>红色清空按钮</strong>可一键清除当前模块画布上的全部图形、连线与区域（不影响其他模块）。点击后会弹出<strong>二次确认窗口</strong>，确认后才执行；误操作可用 <kbd>Ctrl+Z</kbd> 撤销恢复。</p></div>
+        <div class="help-card"><h4>⑮ 逼真设备图标库</h4><p>拓扑图提供 <strong>48 款写实设备图标</strong>：核心 / 接入 / 三层 / PoE / 工业交换机、防火墙、入侵防御、负载均衡、无线控制器、光猫 ONU、OLT、吸顶与室外 AP、服务器、机柜、NAS / SAN、UPS、配线架、会议大屏、门禁、摄像头、5G 基站、卫星、无人机等。图标带金属渐变、指示灯与端口细节，颜色仍可在右侧「外观」中调整；左侧<strong>搜索框</strong>可按名称快速定位设备。</p></div>
+        <div class="help-card"><h4>⑯ 图标名称编辑（就地编辑）</h4><p>双击图标或单击名称文字后，<strong>编辑框直接出现在名称位置</strong>（所见即所得，借鉴 Figma / draw.io）：<kbd>Enter</kbd> 确认、<kbd>Esc</kbd> 取消、点击其他位置自动保存并可接着编辑下一个图标。入口有五个：单击名称文字（时序图底部参与者名同样可点）、双击图标本体、右键图标 → 重命名、选中后按 <kbd>F2</kbd> 或点左上角铅笔、右侧「图标名称」输入框。工具栏<strong>「预览」按钮</strong>可锁定画布进入预览模式（仅查看、平移与缩放，<kbd>Esc</kbd> 退出），适合汇报演示与审阅。改错可用 <kbd>Ctrl+Z</kbd> 撤销；若以管理员身份运行时打不出字，请直接双击启动本程序。</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 就地改名编辑器（借鉴 Figma / draw.io）：常驻 DOM（输入法可正常绑定），
+     编辑时直接贴在图标名称位置，Enter 确认 · Esc 取消 · 点击其他位置自动保存 -->
+<div class="rename-modal" id="renameModal" role="dialog" aria-label="修改图标名称">
+  <span id="renameTarget" style="display:none"></span>
+  <input type="text" id="renameInput" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="请输入名称（最多 50 字）">
+  <button type="button" id="renamePaste" title="粘贴剪贴板内容（键盘焦点异常时可用此按钮输入）">📋</button>
+</div>
+
+<!-- 右键菜单（图标） -->
+<div class="ctx-menu" id="ctxMenu" style="display:none">
+  <button type="button" data-act="rename">重命名<span class="ctx-key">F2</span></button>
+  <button type="button" data-act="duplicate">复制<span class="ctx-key">Ctrl+D</span></button>
+  <button type="button" data-act="delete" class="danger">删除<span class="ctx-key">Del</span></button>
+</div>
+
+<input type="file" id="fileInput" accept=".json,.svg,.drawio,.graphml,.vdx,.xml,application/json,image/svg+xml,application/xml,text/xml" style="display:none">
+
+<script>try{localStorage.clear()}catch(e){};window.__qaErrors=[];window.addEventListener("error",function(e){__qaErrors.push("error:"+(e.message||e.error))});window.addEventListener("unhandledrejection",function(e){__qaErrors.push("rejection:"+e.reason)});var _ce=console.error;console.error=function(){__qaErrors.push("console:"+Array.prototype.join.call(arguments," "));_ce.apply(console,arguments)};window.confirm=function(){return true};window.alert=function(){};window.prompt=function(){return "QA"};</script><script src="../js/shapes.js"></script>
+<script src="../js/meta.js"></script>
+<script src="../js/templates.js"></script>
+<script src="../js/exporters.js"></script>
+<script src="../js/importers.js"></script>
+<script src="../js/app.js"></script>
+<script src="qa.js"></script>
+</body>
+</html>
