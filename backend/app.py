@@ -152,7 +152,9 @@ def create_app() -> Flask:
         if not job.downloadable or not job.file_path or not Path(job.file_path).exists():
             return jsonify({"error": job.warning or "文件尚未生成"}), 409
         safe = "".join(c for c in job.title if c not in '\\/:*?"<>|').strip() or "diagram"
-        return send_file(job.file_path, as_attachment=True, download_name=f"{safe}.vsdx")
+        ext = Path(job.file_path).suffix or ".vsdx"
+        mimetype = "application/xml" if ext == ".vdx" else None
+        return send_file(job.file_path, as_attachment=True, download_name=f"{safe}{ext}", mimetype=mimetype)
 
     @app.post("/api/jobs/<job_id>/tweak")
     def tweak(job_id: str):

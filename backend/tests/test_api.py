@@ -224,3 +224,21 @@ def test_no_visio_download_is_409(client):
     assert done["warning"]
     resp = client.get(f"/api/jobs/{job_id}/download")
     assert resp.status_code == 409
+
+
+def test_non_windows_job_downloads_vdx(client):
+    """非 Windows 环境：完成的任务应生成可下载的 .vdx（Visio 2012 XML）。"""
+    parsed = parse_text("sequence", "用户A向用户B发送消息。")
+    job_id = client.post("/api/jobs", json={
+        "mode": "text", "diagram_type": "sequence", "data": parsed["data"],
+        "title": parsed["title"], "stats": parsed["stats"],
+    }).get_json()["id"]
+    done = wait_done(client, job_id)
+    assert done["status"] == "done"
+    assert done["downloadable"] is True
+    resp = client.get(f"/api/jobs/{job_id}/download")
+    assert resp.status_code == 200
+    if resp.data[:2] == b"PK":  # .vsdx（OPC zip）——Windows + Visio 宿主
+        pytest.skip("running on a Windows + Visio host")
+    assert b"<VisioDocument" in resp.data
+    assert resp.content_type and "xml" in resp.content_type

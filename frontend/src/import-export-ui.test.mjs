@@ -14,7 +14,7 @@ test('DiagramCanvas 接入导入/导出且保留 VSDX', async () => {
   assert.match(canvas, /from ['"]\.\.\/utils\/importers\.js['"]/)
   assert.match(canvas, /activeModule/)
   assert.match(canvas, /importedDoc/)
-  assert.match(canvas, /导出 VSDX/)
+  assert.match(canvas, /导出 Visio 文件/)
 })
 
 test('TextView 传 title 给画布；main.js 有扩展名过滤器映射', async () => {

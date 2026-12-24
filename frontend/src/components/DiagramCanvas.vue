@@ -64,7 +64,7 @@
         </div>
 
         <button class="tool-btn primary" :disabled="!downloadable || !jobId || importedDoc" @click="download">
-          <i class="ri-download-line"></i><span>导出 VSDX</span>
+          <i class="ri-download-line"></i><span>导出 Visio 文件</span>
         </button>
       </div>
     </div>
@@ -1864,7 +1864,7 @@ async function download() {
     return
   }
   if (!props.jobId || !props.downloadable) {
-    toast('warning', '当前环境无法导出 .vsdx，请在 Windows + Visio 上运行后端')
+    toast('warning', '后端尚未生成可下载文件，请稍后重试')
     return
   }
   try {
@@ -1877,7 +1877,7 @@ async function download() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `diagram-${props.jobId}.vsdx`
+    // 文件名与扩展名由后端 Content-Disposition 决定（.vsdx / .vdx）
     document.body.appendChild(link)
     link.click()
     link.remove()

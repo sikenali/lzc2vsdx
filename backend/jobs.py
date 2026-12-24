@@ -548,8 +548,15 @@ class JobManager:
         json_path.write_text(json.dumps(job.data, ensure_ascii=False, indent=2), encoding="utf-8")
 
         if not visio_available():
-            job.warning = "当前环境没有 Microsoft Visio：布局与预览已生成，导出 .vsdx 需在 Windows + Visio 上运行。"
-            job.downloadable = False
+            # 非 Windows（含 LazyCat Alpine/Linux/macOS）：生成可编辑 Visio VDX（XML 文本）。
+            # 复用已布局的预览坐标；.vsdx（OPC）仍需 Windows + Visio COM。
+            from c2vsdx.vdx_export import build_vdx
+            result = build_vdx(job.preview or {}, job.title or "diagram")
+            vdx_out = job.dir / result["filename"]
+            vdx_out.write_text(result["content"], encoding="utf-8")
+            job.file_path = vdx_out
+            job.downloadable = True
+            job.warning = "已生成可编辑 Visio VDX（.vdx，Visio 2012 XML）；如需 .vsdx 请在 Windows + Visio 上运行。"
             return
 
         # Windows 下 COM 自动化需在调用线程先初始化（否则 win32com 抛
