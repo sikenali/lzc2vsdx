@@ -3,6 +3,15 @@
 // 画布 world 坐标：约为英寸量级；K = 72 像素/世界单位。
 import { SHAPE_ITEMS } from '../components/shapeLibrary.js'
 import { recomputeEdges } from './diagramGeometry.js'
+import {
+  normalizeCable,
+  normalizeMsgType,
+  normalizeEdgeStyle,
+  normalizeArrow,
+  docMsgToCanvas,
+  canvasMsgToDoc,
+  cable,
+} from './diagramMeta.js'
 
 export const K = 72
 
@@ -115,6 +124,29 @@ function prepareIcon(item, nodeId) {
   return { viewBox: vb, inner }
 }
 
+// 语义 extras 判据：仅对画布边 _edited 标记且值非 null 的字段输出 snake_case 键。
+export function edgeExtras(edge) {
+  const ex = edge && edge._edited
+  if (!ex) return {}
+  const out = {}
+  const fields = {
+    cableType: 'cable_type',
+    msgType: 'msg_type',
+    style: 'style',
+    arrow: 'arrow',
+    color: 'color',
+    width: 'width',
+    opacity: 'opacity',
+  }
+  for (const [k, key] of Object.entries(fields)) {
+    if (!ex[k]) continue
+    const v = edge[k]
+    if (v == null) continue
+    out[key] = v
+  }
+  return out
+}
+
 export function blankDoc(module, name) {
   return {
     app: 'C2VSDX', version: 2,
@@ -156,18 +188,24 @@ export function normalizeDoc(raw, fallbackModule = 'flowchart') {
   const rawEdges = (raw && Array.isArray(raw.edges)) ? raw.edges : []
   doc.edges = rawEdges
     .filter((e) => e && ids[e.from] && ids[e.to])
-    .map((e) => ({
-      ...e,
-      id: e.id || `e${Math.random().toString(36).slice(2, 8)}`,
-      from: e.from, to: e.to,
-      label: e.label == null ? '' : String(e.label),
-      style: e.style || 'solid',
-      width: e.width == null ? 2 : Number(e.width),
-      color: e.color || PALETTE['--diagram-line'],
-      opacity: e.opacity == null ? 100 : Number(e.opacity),
-      arrow: e.arrow || 'end',
-      seqY: e.seqY == null ? null : Number(e.seqY),
-    }))
+    .map((e) => {
+      const cableDef = cable(e.cableType)
+      const style = normalizeEdgeStyle(e.style || (e.dashed ? 'dashed' : 'solid'))
+      return {
+        ...e,
+        id: e.id || `e${Math.random().toString(36).slice(2, 8)}`,
+        from: e.from, to: e.to,
+        label: e.label == null ? '' : String(e.label),
+        style,
+        width: e.width == null ? (cableDef ? cableDef.width : 2) : Number(e.width),
+        color: e.color || (cableDef ? cableDef.color : PALETTE['--diagram-line']),
+        opacity: e.opacity == null ? 100 : Number(e.opacity),
+        arrow: normalizeArrow(e.arrow),
+        seqY: e.seqY == null ? null : Number(e.seqY),
+        ...('cableType' in e ? { cableType: normalizeCable(e.cableType) } : {}),
+        ...('msgType' in e ? { msgType: canvasMsgToDoc(normalizeMsgType(e.msgType)) } : {}),
+      }
+    })
 
   const rawZones = (raw && Array.isArray(raw.zones)) ? raw.zones : []
   doc.zones = rawZones
@@ -212,11 +250,13 @@ export function docFromCanvas(model, baseData, diagramType, title) {
     id: e.id || `e${Math.random().toString(36).slice(2, 8)}`,
     from: e.source, to: e.target,
     label: e.label == null ? '' : String(e.label),
-    style: e.dashed ? 'dashed' : (e.style || 'solid'),
+    style: normalizeEdgeStyle(e.style || (e.dashed ? 'dashed' : 'solid')),
+    cableType: e.cableType || null,
+    msgType: e.msgType ? canvasMsgToDoc(e.msgType) : null,
     width: e.width == null ? 2 : Number(e.width),
     color: resolveColor(e.color, PALETTE['--diagram-line']),
     opacity: e.opacity == null ? 100 : Number(e.opacity),
-    arrow: e.arrow || 'end',
+    arrow: normalizeArrow(e.arrow),
     route: e.route || 'curve',
     fromPort: e.fromPort || null,
     toPort: e.toPort || null,
@@ -236,9 +276,9 @@ export function docToCanvas(doc) {
   const rawEdges = (doc && doc.edges) || []
   const rawZones = (doc && doc.zones) || []
 
-  const nodes = rawNodes.map((n) => {
+  const nodes = rawNodes.map((n, idx) => {
     const icon = byKey.get(n.type)
-    const prepared = icon ? prepareIcon(icon, n.id) : null
+    const prepared = icon ? prepareIcon(icon, `${idx}_${n.id}`) : null
     return {
       id: n.id,
       shape: mapTypeToShape(n.type),
@@ -265,20 +305,28 @@ export function docToCanvas(doc) {
 
   const edges = rawEdges
     .filter((e) => byId[e.from] && byId[e.to])
-    .map((e) => ({
-      id: e.id, source: e.from, target: e.to,
-      label: e.label || '',
-      dashed: e.style === 'dashed' || e.style === 'dotted',
-      width: e.width == null ? 2 : Number(e.width),
-      color: resolveColor(e.color, PALETTE['--diagram-line']),
-      opacity: e.opacity == null ? 100 : Number(e.opacity),
-      arrow: e.arrow || 'end',
-      route: e.route || 'curve',
-      fromPort: e.fromPort || null,
-      toPort: e.toPort || null,
-      avoid: e.avoid !== false,
-      docEdge: e, // 保留原始字段便于再次导出
-    }))
+    .map((e) => {
+      const cableDef = cable(e.cableType)
+      const style = normalizeEdgeStyle(e.style || (e.dashed ? 'dashed' : 'solid'))
+      return {
+        id: e.id, source: e.from, target: e.to,
+        label: e.label || '',
+        style,
+        dashed: style !== 'solid',
+        cableType: normalizeCable(e.cableType),
+        msgType: e.msgType != null ? docMsgToCanvas(e.msgType) : (module === 'sequence' ? 'sync' : null),
+        width: e.width != null ? Number(e.width) : (cableDef ? cableDef.width : 2),
+        color: e.color ? resolveColor(e.color, PALETTE['--diagram-line']) : (cableDef ? cableDef.color : PALETTE['--diagram-line']),
+        opacity: e.opacity == null ? 100 : Number(e.opacity),
+        arrow: normalizeArrow(e.arrow),
+        route: e.route || 'curve',
+        fromPort: e.fromPort || null,
+        toPort: e.toPort || null,
+        avoid: e.avoid !== false,
+        _edited: {},
+        docEdge: e, // 保留原始字段便于再次导出
+      }
+    })
 
   const zones = rawZones.map((z) => ({
     id: z.id, name: z.name || '区域', scope: z.scope || null,

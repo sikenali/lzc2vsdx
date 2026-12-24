@@ -1,0 +1,114 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { normalizeDoc, docToCanvas, docFromCanvas, edgeExtras } from './utils/docModel.js'
+
+const node = (id, type = 'rectangle') => ({ id, type, x: 0, y: 0, w: 100, h: 60, label: id })
+const rawDoc = (edges, module = 'flowchart') => ({
+  module, name: 't', nodes: [node('a'), node('b')], edges, zones: [],
+})
+
+test('normalizeDoc 修 dashed→style 与线缆缺省', () => {
+  const d = normalizeDoc(rawDoc([{ id: 'e', from: 'a', to: 'b', dashed: true, cableType: 'fiber', foo: 'bar' }]), 'flowchart')
+  const e = d.edges[0]
+  assert.equal(e.style, 'dashed')
+  assert.equal(e.color, '#F59E0B')
+  assert.equal(e.width, 3)
+  assert.equal(e.foo, 'bar')
+
+  const d2 = normalizeDoc(rawDoc([{ id: 'e', from: 'a', to: 'b', style: 'dotted', cableType: 'optical', color: '#123456', width: 9 }]), 'flowchart')
+  const e2 = d2.edges[0]
+  assert.equal(e2.style, 'dotted')
+  assert.equal(e2.cableType, 'optical')
+  assert.equal(e2.color, '#123456')
+  assert.equal(e2.width, 9)
+
+  const d3 = normalizeDoc(rawDoc([{ id: 'e', from: 'a', to: 'b' }]), 'flowchart')
+  assert.equal('cableType' in d3.edges[0], false)
+  assert.equal('msgType' in d3.edges[0], false)
+
+  const d4 = normalizeDoc(rawDoc([{ id: 'e', from: 'a', to: 'b', cableType: 'x', msgType: 'bogus', arrow: 'x' }]), 'flowchart')
+  const e4 = d4.edges[0]
+  assert.equal(e4.cableType, null)
+  assert.equal(e4.msgType, 'call')
+  assert.equal(e4.arrow, 'end')
+})
+
+test('docToCanvas 显式优先与四态/三态/双向', () => {
+  const doc = {
+    module: 'flowchart', name: 't', nodes: [node('a'), node('b')],
+    edges: [
+      { id: '1', from: 'a', to: 'b', cableType: 'fiber' },
+      { id: '2', from: 'a', to: 'b', cableType: 'fiber', color: '#123456', width: 9 },
+      { id: '3', from: 'a', to: 'b', style: 'dotted' },
+      { id: '4', from: 'a', to: 'b', dashed: true },
+      { id: '5', from: 'a', to: 'b', arrow: 'both' },
+      { id: '6', from: 'a', to: 'b', arrow: 'x' },
+    ],
+    zones: [],
+  }
+  const m = docToCanvas(doc)
+  assert.equal(m.edges[0].color, '#F59E0B')
+  assert.equal(m.edges[0].width, 3)
+  assert.equal(m.edges[1].color, '#123456')
+  assert.equal(m.edges[1].width, 9)
+  assert.equal(m.edges[2].style, 'dotted')
+  assert.equal(m.edges[2].dashed, true)
+  assert.equal(m.edges[3].style, 'dashed')
+  assert.equal(m.edges[4].arrow, 'both')
+  assert.equal(m.edges[5].arrow, 'end')
+  for (const edge of m.edges) assert.deepEqual(edge._edited, {})
+
+  const seq = docToCanvas({
+    module: 'sequence', name: 's', nodes: [node('a'), node('b')],
+    edges: [
+      { id: 'a', from: 'a', to: 'b' },
+      { id: 'b', from: 'a', to: 'b', msgType: 'call' },
+      { id: 'c', from: 'a', to: 'b', msgType: 'async' },
+      { id: 'd', from: 'a', to: 'b', msgType: 'self' },
+    ],
+    zones: [],
+  })
+  assert.deepEqual(seq.edges.map((e) => e.msgType), ['sync', 'sync', 'async', 'self'])
+  const flow = docToCanvas({ module: 'flowchart', name: 'f', nodes: [node('a'), node('b')], edges: [{ id: 'x', from: 'a', to: 'b' }], zones: [] })
+  assert.equal(flow.edges[0].msgType, null)
+
+  const dup = docToCanvas({ module: 'flowchart', name: 'd', nodes: [node('dup', 'router'), node('dup', 'router')], edges: [], zones: [] })
+  assert.ok(dup.nodes[0].iconSvg.includes('0_dup'))
+  assert.ok(dup.nodes[1].iconSvg.includes('1_dup'))
+  assert.notEqual(dup.nodes[0].iconSvg, dup.nodes[1].iconSvg)
+})
+
+test('docFromCanvas 往返保真', () => {
+  const model = {
+    nodes: [
+      { id: 'a', x: 1, y: 1, w: 2, h: 1, label: 'A', shape: 'rectangle' },
+      { id: 'b', x: 4, y: 1, w: 2, h: 1, label: 'B', shape: 'rectangle' },
+    ],
+    edges: [
+      { id: 'e1', source: 'a', target: 'b', style: 'dotted', dashed: true, cableType: 'optical', msgType: 'sync', arrow: 'both', label: '' },
+      { id: 'e2', source: 'a', target: 'b', msgType: 'async', arrow: 'none' },
+      { id: 'e3', source: 'a', target: 'b', dashed: true },
+    ],
+    zones: [],
+  }
+  const out = docFromCanvas(model, null, 'flowchart', 'T')
+  assert.equal(out.edges[0].style, 'dotted')
+  assert.equal(out.edges[0].cableType, 'optical')
+  assert.equal(out.edges[0].msgType, 'call')
+  assert.equal(out.edges[0].arrow, 'both')
+  assert.equal('_edited' in out.edges[0], false)
+  assert.equal(out.edges[1].msgType, 'async')
+  assert.equal(out.edges[1].arrow, 'none')
+  assert.equal(out.edges[2].style, 'dashed')
+  assert.equal(out.edges[2].msgType, null)
+})
+
+test('edgeExtras 仅发 _edited 键', () => {
+  assert.deepEqual(edgeExtras({ _edited: {}, cableType: 'fiber' }), {})
+  assert.deepEqual(
+    edgeExtras({ _edited: { cableType: true, style: true, color: true }, cableType: 'fiber', style: 'dashed', color: '#111' }),
+    { cable_type: 'fiber', style: 'dashed', color: '#111' },
+  )
+  assert.deepEqual(edgeExtras({ _edited: { width: true }, width: null }), {})
+  assert.deepEqual(edgeExtras({ _edited: { opacity: true }, opacity: 0 }), { opacity: 0 })
+})
