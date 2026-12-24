@@ -1,0 +1,78 @@
+# ============================================================
+# C2VSDX LazyCat (lzc) 云应用打包工作流
+# 产物：cloud.lazycat.app.c2vsdx-<version>.lpk（自包含 Python 后端 + Vite 前端 + Graphviz）
+# 触发：push v* 标签（构建并发布到对应 GitHub Release）或 手动 dispatch（仅产物）
+# ============================================================
+name: Build LazyCat LPK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lpk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-lpk:
+    name: Build LazyCat LPK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt pyinstaller
+
+      - name: Install Graphviz for LPK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y graphviz
+
+      - name: Install frontend dependencies
+        run: |
+          cd frontend
+          npm ci
+
+      - name: Install lzc-cli
+        run: npm install -g @lazycatcloud/lzc-cli
+
+      - name: Build LPK
+        env:
+          LPK_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+        run: bash lzc/package.sh
+
+      - name: Upload LPK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: c2vsdx-lpk
+          path: lzc/*.lpk
+          if-no-files-found: error
+
+      - name: Publish LPK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: lzc/*.lpk

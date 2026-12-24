@@ -1,0 +1,20 @@
+application:
+  subdomain: c2vsdx
+  routes:
+    # 后端：exec 路由启动随包自包含的 Flask 后端（PyInstaller onefile，LazyCat 运行时无需 Python）
+    - /api/=exec://8080,/lzcapp/pkg/content/scripts/start.sh
+    # 前端：lzcinit 静态服务（Vite dist）
+    - /=file:///lzcapp/pkg/content/frontend
+  environment:
+    PORT: "8080"
+    C2VSDX_DIST: /lzcapp/pkg/content/frontend
+    C2VSDX_RUNTIME: /lzcapp/var/runtime
+    GRAPHVIZ_BIN: /lzcapp/pkg/content/graphviz/bin
+    GVBINDIR: /lzcapp/pkg/content/graphviz/lib/graphviz
+    LD_LIBRARY_PATH: /lzcapp/pkg/content/graphviz/lib
+    PYTHONUNBUFFERED: "1"
+    TZ: Asia/Shanghai
+  health_check:
+    test_url: http://127.0.0.1:8080/api/health
+    start_period: 40s
+    timeout: 10s

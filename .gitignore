@@ -12,3 +12,8 @@ electron/resources/backend/
 electron/release/
 /build/
 electron/resources/graphviz-linux/
+
+# LazyCat 打包生成产物（lzc/_lpk_content 与 .lpk 为构建输出）
+lzc/_lpk_content/
+lzc/*.lpk
+lzc/output.lpk
