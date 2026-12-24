@@ -29,9 +29,19 @@
         </span>
         <span class="entry-count">{{ SHAPE_COUNT }}</span>
       </button>
+      <button type="button" class="shape-library-entry library-entry" @click="openLibrary">
+        <span class="entry-icon"><i class="ri-folder-2-line"></i></span>
+        <span class="entry-texts">
+          <span class="entry-title">我的图纸</span>
+          <span class="entry-desc">自动保存 · 可命名复用</span>
+        </span>
+        <span class="entry-count">{{ libraryCount }}</span>
+      </button>
     </aside>
 
     <ShapeLibraryModal v-model="showShapeLibrary" :initial-category="shapeLibraryCategory" />
+
+    <DiagramLibraryModal v-model="showLibrary" :current-doc="currentDoc" :current-title="generatedTitle" :current-diagram-type="generatedType" @open="onLibraryOpen" @changed="onLibraryChanged" />
 
     <!-- ── 中：可编辑画布 ── -->
     <main class="middle-column">
@@ -42,7 +52,9 @@
         :title="generatedTitle"
         :diagram-type="generatedType"
         :downloadable="downloadable"
+        :stored-doc="storedDoc"
         @update:data="onDataEdit"
+        @update:doc="onDocUpdate"
         @open-result="goResult"
       />
     </main>
@@ -61,15 +73,18 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import TypeCard from '../components/TypeCard.vue'
 import DiagramCanvas from '../components/DiagramCanvas.vue'
 import AIChatPanel from '../components/AIChatPanel.vue'
 import ShapeLibraryModal from '../components/ShapeLibraryModal.vue'
+import DiagramLibraryModal from '../components/DiagramLibraryModal.vue'
 import { DIAGRAM_ICONS } from '../components/diagramIcons'
 import { SHAPE_COUNT } from '../components/shapeLibrary'
 import { loadLastInput, loadSession, saveSession } from '../api/store'
+import { loadAutosave, saveAutosave, listDocs } from '../utils/diagramStore.js'
+import { toast } from '../utils/toast.js'
 
 const router = useRouter()
 
@@ -87,12 +102,23 @@ const selected = ref('flowchart')
 const model = ref('c2vsdx-graph-v2')
 const showShapeLibrary = ref(false)
 const shapeLibraryCategory = ref('all')
+const showLibrary = ref(false)
+const libraryCount = ref(0)
+const storedDoc = ref(null)
+const currentDoc = ref(null)
+let autosaveTimer = null
+let autosaveWarned = false
+let lastDocPayload = null
 
 function openShapeLibrary() {
   // 默认打开当前所选图表类型对应的形状分组
   shapeLibraryCategory.value = selected.value
   showShapeLibrary.value = true
 }
+
+function openLibrary() { showLibrary.value = true }
+function onLibraryChanged() { libraryCount.value = listDocs().length }
+function onLibraryOpen(entry) { applyStoredDoc(entry) }
 
 const preview = ref(null)
 const diagramData = ref(null)
@@ -106,9 +132,16 @@ onMounted(() => {
   if (last?.mode === 'text' && last.diagram_type) {
     selected.value = last.diagram_type
   }
+  const saved = loadAutosave()
+  if (saved && saved.doc && Array.isArray(saved.doc.nodes) && !preview.value && !storedDoc.value) {
+    applyStoredDoc({ title: saved.title, diagramType: saved.diagramType, doc: saved.doc }, { silent: true })
+    toast('info', '已恢复上次编辑的图纸')
+  }
+  libraryCount.value = listDocs().length
 })
 
 function onGenerated(payload) {
+  storedDoc.value = null
   preview.value = payload.preview
   diagramData.value = payload.data
   jobId.value = payload.jobId
@@ -132,9 +165,66 @@ function onDataEdit(data) {
   }
 }
 
+function applyStoredDoc(entry, opts = {}) {
+  if (!entry || !entry.doc) return
+  preview.value = null
+  diagramData.value = null
+  jobId.value = null
+  downloadable.value = false
+  const type = entry.diagramType || entry.doc.module || 'flowchart'
+  selected.value = type
+  generatedType.value = type
+  generatedTitle.value = entry.title || entry.doc.name || ''
+  storedDoc.value = { doc: entry.doc, title: generatedTitle.value, diagramType: generatedType.value }
+  if (!opts.silent) toast('info', '已载入图纸：' + (generatedTitle.value || '未命名图纸'))
+}
+
+function onDocUpdate(payload) {
+  if (!payload || !payload.doc || !Array.isArray(payload.doc.nodes)) return
+  currentDoc.value = payload.doc
+  lastDocPayload = payload
+  scheduleAutosave(payload)
+}
+
+function writeAutosave(doc, imported) {
+  const ok = saveAutosave({
+    v: 1,
+    updatedAt: Date.now(),
+    jobId: jobId.value || null,
+    mode: 'text',
+    diagramType: generatedType.value,
+    title: generatedTitle.value,
+    doc,
+    imported: !!imported,
+  })
+  if (!ok && !autosaveWarned) {
+    autosaveWarned = true
+    toast('warning', '自动保存失败：本地存储不可用或容量不足')
+  }
+}
+
+function scheduleAutosave(payload) {
+  if (autosaveTimer) clearTimeout(autosaveTimer)
+  autosaveTimer = setTimeout(() => {
+    autosaveTimer = null
+    writeAutosave(payload.doc, payload.imported)
+  }, 500)
+}
+
+function flushAutosave() {
+  if (!autosaveTimer) return
+  clearTimeout(autosaveTimer)
+  autosaveTimer = null
+  if (lastDocPayload) writeAutosave(lastDocPayload.doc, lastDocPayload.imported)
+}
+
 function goResult() {
   if (jobId.value) router.push(`/result/${jobId.value}`)
 }
+
+onBeforeUnmount(() => {
+  flushAutosave()
+})
 </script>
 
 <style scoped>
