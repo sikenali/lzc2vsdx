@@ -74,7 +74,8 @@ test('画布修复接线：bounds、生命线重算、样式绑定、稳定边 i
   assert.match(c, /:stroke-width="strokeW\(node\)"/)
   assert.match(c, /labelFont\(node\)/)
   assert.match(c, /:opacity="edge\.opacity != null \? edge\.opacity \/ 100 : 1"/)
-  assert.match(c, /:marker-end="edge\.arrow === 'start' \|\| edge\.arrow === 'none' \? '' : 'url\(#canvas-arrow\)'"/)
+  assert.match(c, /:marker-end="edgeMarker\(edge, 'end'\)"/)
+  assert.match(c, /:marker-start="edgeMarker\(edge, 'start'\)"/)
   // 图标节点带底色/描边
   assert.match(c, /node\.iconKey[\s\S]*?stroke-width="strokeW\(node\)"/)
   // syncDocFromModel 稳定边 id 写回

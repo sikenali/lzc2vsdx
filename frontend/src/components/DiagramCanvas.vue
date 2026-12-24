@@ -97,6 +97,9 @@
           <marker id="canvas-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
             <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--diagram-line)" />
           </marker>
+          <marker id="canvas-arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10" fill="none" stroke="var(--diagram-line)" stroke-width="1.2" stroke-linejoin="round" />
+          </marker>
         </defs>
 
         <g :transform="`translate(${tx},${ty}) scale(${K * scale})`">
@@ -167,10 +170,10 @@
               fill="none"
               :stroke="isEdgeSelected(i) ? 'var(--tech-cyan)' : (edge.color || (edge.dashed ? 'var(--diagram-line-soft)' : 'var(--diagram-line)'))"
               :stroke-width="edge.width ? edge.width / 72 : 0.04"
-              :stroke-dasharray="edge.dashed ? '0.14 0.12' : ''"
+              :stroke-dasharray="edgeDash(edge)"
               :opacity="edge.opacity != null ? edge.opacity / 100 : 1"
-              :marker-end="edge.arrow === 'start' || edge.arrow === 'none' ? '' : 'url(#canvas-arrow)'"
-              :marker-start="edge.arrow === 'end' || edge.arrow === 'none' ? '' : 'url(#canvas-arrow)'"
+              :marker-end="edgeMarker(edge, 'end')"
+              :marker-start="edgeMarker(edge, 'start')"
             />
             <polyline
               v-else
@@ -179,10 +182,10 @@
               fill="none"
               :stroke="isEdgeSelected(i) ? 'var(--tech-cyan)' : (edge.color || (edge.dashed ? 'var(--diagram-line-soft)' : 'var(--diagram-line)'))"
               :stroke-width="edge.width ? edge.width / 72 : 0.04"
-              :stroke-dasharray="edge.dashed ? '0.14 0.12' : ''"
+              :stroke-dasharray="edgeDash(edge)"
               :opacity="edge.opacity != null ? edge.opacity / 100 : 1"
-              :marker-end="edge.arrow === 'start' || edge.arrow === 'none' ? '' : 'url(#canvas-arrow)'"
-              :marker-start="edge.arrow === 'end' || edge.arrow === 'none' ? '' : 'url(#canvas-arrow)'"
+              :marker-end="edgeMarker(edge, 'end')"
+              :marker-start="edgeMarker(edge, 'start')"
             />
             <text
               v-if="edge.label"
@@ -423,11 +426,11 @@ import {
 } from '../utils/diagramGeometry.js'
 import { downloadUrl } from '../api/client'
 import { toast } from '../utils/toast'
-import { K, normalizeDoc, docFromCanvas, docToCanvas } from '../utils/docModel.js'
+import { K, normalizeDoc, docFromCanvas, docToCanvas, edgeExtras } from '../utils/docModel.js'
 import { routeAllEdges } from '../utils/diagramRouting.js'
 import { isTopologyShape } from './shapeLibrary.js'
 import { createSession } from '../utils/canvasSession.js'
-import { scope, domain } from '../utils/diagramMeta.js'
+import { scope, domain, normalizeMsgType, canvasMsgToDoc } from '../utils/diagramMeta.js'
 import {
   buildJSON,
   buildSVG,
@@ -551,7 +554,7 @@ function clamp(v, min, max) {
 }
 
 function clonePreview(p) {
-  return JSON.parse(JSON.stringify({
+  const out = JSON.parse(JSON.stringify({
     width: p.width || 8,
     height: p.height || 6,
     nodes: p.nodes || [],
@@ -559,6 +562,8 @@ function clonePreview(p) {
     lifelines: p.lifelines || null,
     fragments: p.fragments || [],
   }))
+  for (const e of out.edges || []) e._edited = e._edited || {}
+  return out
 }
 
 function bounds() {
@@ -626,6 +631,23 @@ function onWheel(e) {
   zoomAt(e.clientX - rect.left, e.clientY - rect.top, e.deltaY < 0 ? 1.12 : 1 / 1.12)
 }
 
+// 边线型三态 → SVG dasharray（世界单位）；缺 style 回落旧 dashed 布尔。
+function edgeDash(edge) {
+  const style = edge.style || (edge.dashed ? 'dashed' : 'solid')
+  if (style === 'dashed') return '0.14 0.12'
+  if (style === 'dotted') return '0.015 0.06'
+  return ''
+}
+
+// 箭头 marker 选择：arrow 四值 + 消息 async 用开放箭头，其余沿用实心。
+function edgeMarker(edge, which) {
+  const a = edge.arrow || 'end'
+  if (a === 'none') return ''
+  const hit = which === 'end' ? (a === 'end' || a === 'both') : (a === 'start' || a === 'both')
+  if (!hit) return ''
+  return edge.msgType === 'async' ? 'url(#canvas-arrow-open)' : 'url(#canvas-arrow)'
+}
+
 function pointsAttr(edge) {
   return (edge.points || []).map((p) => p.join(',')).join(' ')
 }
@@ -670,7 +692,11 @@ function rerouteEdges({ skipHops = false } = {}) {
       if (!s || !t) return e
       const y = e.points?.length ? e.points[0][1] : lastY
       lastY = Math.max(lastY, y) + 0.5
-      return { ...e, points: [[s.x, y], [t.x, y]] }
+      const self = e.msgType === 'self' || e.source === e.target
+      const pts = self
+        ? [[s.x, y], [s.x + 0.64, y], [s.x + 0.64, y + 0.36], [s.x, y + 0.36]]
+        : [[s.x, y], [t.x, y]]
+      return { ...e, points: pts }
     })
     // 生命线随参与者横移，且延伸覆盖最新消息行
     if (model.value.lifelines) {
@@ -1029,6 +1055,27 @@ function firstLine(s) {
   return String(s || '').split('\n')[0]
 }
 
+// 按起止参与者 + 标签匹配旧消息（sequence 语义回填/保存共用）。
+function matchOldMessage(messages, source, target, label, used) {
+  const candidates = (messages || []).filter(
+    (m) => m.from_id === source && m.to_id === target && !used.has(m.id),
+  )
+  const hit = candidates.find((m) => (m.label || '') === (label || '')) || candidates[0] || null
+  if (hit) used.add(hit.id)
+  return hit
+}
+
+// 生成态时序补全：preview 不带 msg_type，从语义 messages 回填每条消息的原生四态。
+function applySequenceMsgTypes() {
+  if (!model.value || activeModule.value !== 'sequence') return
+  const messages = (props.data || baseData.value || {}).messages || []
+  const used = new Set()
+  for (const e of model.value.edges) {
+    const m = matchOldMessage(messages, e.source, e.target, e.label || '', used)
+    e.msgType = m ? normalizeMsgType(m.msg_type) : 'sync'
+  }
+}
+
 // 把画布上的几何/标签编辑映射回各类型的语义 data，供微调/导出使用。
 function buildSemanticData() {
   const type = activeModule.value
@@ -1044,7 +1091,7 @@ function buildSemanticData() {
       const old = (base.nodes || []).find((x) => x.id === n.id) || {}
       return { ...old, id: n.id, label: n.label || '', shape: n.shape || old.shape || 'rectangle' }
     })
-    d.edges = edges.map((e) => ({ source: e.source, target: e.target, label: e.label || '' }))
+    d.edges = edges.map((e) => ({ source: e.source, target: e.target, label: e.label || '', ...edgeExtras(e) }))
   } else if (type === 'swimlane') {
     const laneIds = new Set((base.lanes || []).map((l) => l.id))
     d.lanes = nodes.filter((n) => laneIds.has(n.id)).map((n) => {
@@ -1061,7 +1108,7 @@ function buildSemanticData() {
         shape: n.shape || old?.shape || 'rectangle',
       }
     })
-    d.edges = edges.map((e) => ({ source: e.source, target: e.target, label: e.label || '' }))
+    d.edges = edges.map((e) => ({ source: e.source, target: e.target, label: e.label || '', ...edgeExtras(e) }))
   } else if (type === 'composition') {
     d.nodes = nodes.map((n) => {
       const old = (base.nodes || []).find((x) => x.id === n.id) || {}
@@ -1087,6 +1134,7 @@ function buildSemanticData() {
         from_id: e.source,
         to_id: e.target,
         label: e.label || '',
+        ...edgeExtras(e),
       }
     })
   } else if (type === 'architecture') {
@@ -1104,7 +1152,7 @@ function buildSemanticData() {
         layer_id: old?.layer_id || (base.layers?.[0]?.id || ''),
       }
     })
-    d.connections = edges.map((e) => ({ from_id: e.source, to_id: e.target, label: e.label || '' }))
+    d.connections = edges.map((e) => ({ from_id: e.source, to_id: e.target, label: e.label || '', ...edgeExtras(e) }))
   } else if (type === 'sequence') {
     d.participants = nodes.map((n) => {
       const old = (base.participants || []).find((p) => p.id === n.id) || {}
@@ -1113,17 +1161,15 @@ function buildSemanticData() {
     const used = new Set()
     d.messages = edges.map((e, i) => {
       // 按起止参与者匹配旧消息，避免删除/重排消息后 msg_type/fragment_id 错位
-      const candidates = (base.messages || []).filter(
-        (m) => m.from_id === e.source && m.to_id === e.target && !used.has(m.id),
-      )
-      const old = candidates.find((m) => (m.label || '') === (e.label || '')) || candidates[0] || {}
-      if (old.id) used.add(old.id)
+      const old = matchOldMessage(base.messages || [], e.source, e.target, e.label || '', used) || {}
       return {
         ...old,
         id: old.id || `msg_${i}`,
         from_id: e.source,
         to_id: e.target,
         label: e.label || '',
+        ...edgeExtras(e),
+        msg_type: e.msgType || old.msg_type || 'sync',
       }
     })
   }
@@ -1198,11 +1244,15 @@ function syncDocFromModel() {
       from: e.source,
       to: e.target,
       label: e.label == null ? '' : String(e.label),
-      style: base.style || (e.dashed ? 'dashed' : 'solid'),
+      style: e.style || base.style || (e.dashed ? 'dashed' : 'solid'),
       width: e.width == null ? (base.width || 2) : Number(e.width),
       color: e.color || base.color || '#C9C2B4',
       opacity: base.opacity == null ? 100 : Number(base.opacity),
-      arrow: base.arrow || 'end',
+      cableType: e.cableType ?? base.cableType ?? null,
+      ...(e._edited && e._edited.msgType
+        ? { msgType: canvasMsgToDoc(e.msgType) }
+        : (base.msgType != null ? { msgType: base.msgType } : {})),
+      arrow: e.arrow || base.arrow || 'end',
       route: e.route || base.route || 'curve',
       fromPort: e.fromPort || null,
       toPort: e.toPort || null,
@@ -1414,6 +1464,7 @@ watch(
       linkMode.value = false
       linkFrom.value = null
       tempLink.value = null
+      if (activeModule.value === 'sequence') applySequenceMsgTypes()
       rerouteEdges()
       nextTick(() => fitView())
     } else {
@@ -1429,6 +1480,10 @@ watch(
   () => props.data,
   (v) => {
     baseData.value = v || null
+    if (model.value && !importedDoc.value && activeModule.value === 'sequence') {
+      applySequenceMsgTypes()
+      rerouteEdges()
+    }
   },
 )
 
