@@ -17,3 +17,5 @@ electron/resources/graphviz-linux/
 lzc/_lpk_content/
 lzc/*.lpk
 lzc/output.lpk
+# LazyCat musl CPython 运行时下载缓存
+lzc/_runtime_cache/

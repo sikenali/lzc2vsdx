@@ -186,7 +186,7 @@ def create_app() -> Flask:
     def index():
         if (DIST_DIR / "index.html").exists():
             return send_from_directory(DIST_DIR, "index.html")
-        return jsonify({"message": "C2VSDX API 运行中；前端开发请访问 Vite 端口 5173。"})
+        return jsonify({"message": "懒猫微锶 API 运行中；前端开发请访问 Vite 端口 5173。"})
 
     @app.get("/<path:path>")
     def static_files(path: str):

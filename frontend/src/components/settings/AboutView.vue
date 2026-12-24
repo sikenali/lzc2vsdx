@@ -6,7 +6,7 @@
         <BrandLogo :size="56" :icon="30" :radius="14" />
       </div>
 
-      <h2 class="about-name">C2VSDX</h2>
+      <h2 class="about-name">懒猫微锶</h2>
 
       <p class="about-slogan">自然语言或图片，一键生成可编辑 Visio 图表</p>
 
@@ -23,7 +23,7 @@
       </a>
 
       <p class="about-copy">
-        © {{ YEAR }} C2VSDX · Powered by
+        © {{ YEAR }} 懒猫微锶 · Powered by
         <a href="https://lazycat.cloud/" target="_blank" rel="noopener noreferrer">LightOS</a>
       </p>
     </section>

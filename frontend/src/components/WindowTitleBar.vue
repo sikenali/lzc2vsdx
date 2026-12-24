@@ -2,7 +2,7 @@
   <div class="window-titlebar">
     <div class="tb-title">
       <BrandLogo :size="18" :icon="11" :radius="5" />
-      <span class="tb-name">C2VSDX</span>
+      <span class="tb-name">懒猫微锶</span>
     </div>
 
     <div class="tb-controls">

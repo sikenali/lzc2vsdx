@@ -1,6 +1,6 @@
 package: cloud.lazycat.app.c2vsdx
 version: 1.0.6
-name: C2VSDX 图表生成器
+name: 懒猫微锶
 description: 自然语言或图片一键生成可编辑 Visio 图表（流程图/时序图/组成图/关系图/架构图/泳道图）
 author: sikenali
 license: MIT
@@ -10,10 +10,10 @@ unsupported_platforms:
   - ios
 locales:
   zh-CN:
-    name: C2VSDX 图表生成器
+    name: 懒猫微锶
     description: 自然语言或图片一键生成可编辑 Visio 图表（流程图/时序图/组成图/关系图/架构图/泳道图）
   en:
-    name: C2VSDX
+    name: 懒猫微锶
     description: Turn text or images into editable Visio diagrams (flowchart/sequence/composition/component/architecture/swimlane)
 permissions:
   required:

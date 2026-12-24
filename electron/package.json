@@ -2,9 +2,9 @@
   "name": "c2vsdx-desktop",
   "version": "1.0.6",
   "private": true,
-  "description": "C2VSDX desktop shell (Electron + bundled Flask backend)",
+  "description": "懒猫微锶 desktop shell (Electron + bundled Flask backend)",
   "main": "main.js",
-  "author": "C2VSDX",
+  "author": "懒猫微锶",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
@@ -17,7 +17,7 @@
   },
   "build": {
     "appId": "cn.c2vsdx.desktop",
-    "productName": "C2VSDX",
+    "productName": "懒猫微锶",
     "asar": true,
     "compression": "normal",
     "directories": {

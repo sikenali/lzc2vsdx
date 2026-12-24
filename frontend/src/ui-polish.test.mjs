@@ -380,7 +380,7 @@ test('关于页：bid-maker 风格（居中品牌信息卡，无自身头部）�
   assert.match(about, /BrandLogo/)
   assert.doesNotMatch(about, /ri-target-line/)
   assert.match(about, /about-name/)
-  assert.match(about, /C2VSDX/)
+  assert.match(about, /懒猫微锶/)
   assert.match(about, /about-slogan/)
   assert.match(about, /版本: v/)
   assert.match(about, /about-repo/)

@@ -221,7 +221,7 @@ async function createWindow() {
     height: 900,
     minWidth: 1100,
     minHeight: 760,
-    title: 'C2VSDX',
+    title: '懒猫微锶',
     backgroundColor: '#F4F7FA',
     autoHideMenuBar: true,
     frame: false,                       // #1 无边框（自定义标题栏）
@@ -308,7 +308,7 @@ if (!gotLock) {
     try {
       await createWindow()
     } catch (error) {
-      dialog.showErrorBox('C2VSDX 启动失败', String(error.message || error))
+      dialog.showErrorBox('懒猫微锶 启动失败', String(error.message || error))
       app.quit()
     }
 

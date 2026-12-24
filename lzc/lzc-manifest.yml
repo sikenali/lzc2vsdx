@@ -11,7 +11,7 @@ application:
     C2VSDX_RUNTIME: /lzcapp/var/runtime
     GRAPHVIZ_BIN: /lzcapp/pkg/content/graphviz/bin
     GVBINDIR: /lzcapp/pkg/content/graphviz/lib/graphviz
-    LD_LIBRARY_PATH: /lzcapp/pkg/content/graphviz/lib
+    LD_LIBRARY_PATH: /lzcapp/pkg/content/runtime/python/lib:/lzcapp/pkg/content/graphviz/lib
     PYTHONUNBUFFERED: "1"
     TZ: Asia/Shanghai
   health_check:

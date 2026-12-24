@@ -2,7 +2,7 @@
   <header class="app-header" :class="{ 'sidebar-mode': isSidebar }">
     <div class="header-brand" @click="go('/')">
       <BrandLogo :size="36" :icon="22" :radius="8" />
-      <span class="brand-name">C2VSDX</span>
+      <span class="brand-name">懒猫微锶</span>
       <span class="brand-divider"></span>
       <span class="brand-sub">{{ subtitle }}</span>
     </div>

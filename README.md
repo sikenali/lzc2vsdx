@@ -1,11 +1,11 @@
-# C2VSDX — 自然语言或图片，一键生成可编辑 Visio 图表
+# 懒猫微锶 — 自然语言或图片，一键生成可编辑 Visio 图表
 
 <p align="center">
   <strong>输入需求文本或上传图片，自动识别并生成可编辑的 Visio 流程图 · 跨平台桌面应用</strong>
 </p>
 
 <p align="center">
-  <img src="electron/build/icon.png" width="120" height="120" alt="C2VSDX Logo">
+  <img src="electron/build/icon.png" width="120" height="120" alt="懒猫微锶 Logo">
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
 
 ## 软件介绍
 
-C2VSDX 是一款把自然语言或图片转成 Visio 图表的工具。文本侧用内置规则（或可选的 OpenAI 兼容 LLM）解析出 6 种图表结构；图片侧配置视觉模型后自动识别图形与连线；再由本地 Graphviz 布局、SVG 预览，在装有 Visio 的机器上导出可编辑 `.vsdx`。基于 Electron + Vue 3 + Flask 构建，覆盖 Windows 便携与 Linux AppImage 两条桌面交付路径。
+懒猫微锶是一款把自然语言或图片转成 Visio 图表的工具。文本侧用内置规则（或可选的 OpenAI 兼容 LLM）解析出 6 种图表结构；图片侧配置视觉模型后自动识别图形与连线；再由本地 Graphviz 布局、SVG 预览，在装有 Visio 的机器上导出可编辑 `.vsdx`。基于 Electron + Vue 3 + Flask 构建，覆盖 Windows 便携与 Linux AppImage 两条桌面交付路径。
 
 **核心功能**
 

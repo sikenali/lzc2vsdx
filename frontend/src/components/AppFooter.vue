@@ -5,7 +5,7 @@
       <span class="footer-brand-text">自动化 visio 图生成器</span>
     </div>
     <div class="footer-right">
-      © 2026 C2VSDX · Powered by
+      © 2026 懒猫微锶 · Powered by
       <a href="https://lazycat.cloud/" target="_blank" rel="noopener noreferrer">LightOS</a>
     </div>
   </footer>
