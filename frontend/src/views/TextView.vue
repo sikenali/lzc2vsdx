@@ -37,11 +37,21 @@
         </span>
         <span class="entry-count">{{ libraryCount }}</span>
       </button>
+      <button type="button" class="shape-library-entry template-entry" @click="openTemplateLib">
+        <span class="entry-icon"><i class="ri-layout-2-line"></i></span>
+        <span class="entry-texts">
+          <span class="entry-title">模板库</span>
+          <span class="entry-desc">拓扑 6 · 流程 6 模板</span>
+        </span>
+        <span class="entry-count">{{ TEMPLATES.length }}</span>
+      </button>
     </aside>
 
     <ShapeLibraryModal v-model="showShapeLibrary" :initial-category="shapeLibraryCategory" />
 
     <DiagramLibraryModal v-model="showLibrary" :current-doc="currentDoc" :current-title="generatedTitle" :current-diagram-type="generatedType" @open="onLibraryOpen" @changed="onLibraryChanged" />
+
+    <TemplateLibraryModal v-model="showTemplateLib" @apply="onTemplateApply" @new="onTemplateNew" />
 
     <!-- ── 中：可编辑画布 ── -->
     <main class="middle-column">
@@ -80,10 +90,13 @@ import DiagramCanvas from '../components/DiagramCanvas.vue'
 import AIChatPanel from '../components/AIChatPanel.vue'
 import ShapeLibraryModal from '../components/ShapeLibraryModal.vue'
 import DiagramLibraryModal from '../components/DiagramLibraryModal.vue'
+import TemplateLibraryModal from '../components/TemplateLibraryModal.vue'
 import { DIAGRAM_ICONS } from '../components/diagramIcons'
 import { SHAPE_COUNT } from '../components/shapeLibrary'
 import { loadLastInput, loadSession, saveSession } from '../api/store'
 import { loadAutosave, saveAutosave, listDocs } from '../utils/diagramStore.js'
+import { TEMPLATES, byKey, buildTemplate } from '../utils/templates.js'
+import { blankDoc, normalizeDoc } from '../utils/docModel.js'
 import { toast } from '../utils/toast.js'
 
 const router = useRouter()
@@ -104,6 +117,7 @@ const model = ref('c2vsdx-graph-v2')
 const showShapeLibrary = ref(false)
 const shapeLibraryCategory = ref('all')
 const showLibrary = ref(false)
+const showTemplateLib = ref(false)
 const libraryCount = ref(0)
 const storedDoc = ref(null)
 const currentDoc = ref(null)
@@ -120,6 +134,17 @@ function openShapeLibrary() {
 function openLibrary() { showLibrary.value = true }
 function onLibraryChanged() { libraryCount.value = listDocs().length }
 function onLibraryOpen(entry) { applyStoredDoc(entry) }
+
+function openTemplateLib() { showTemplateLib.value = true }
+
+function buildTemplateDoc(key, fallbackTitle) {
+  const t = key ? byKey(key) : null
+  if (t) {
+    const built = buildTemplate(t.key)
+    return normalizeDoc({ module: 'flowchart', name: t.name, nodes: built.nodes, edges: built.edges, zones: built.zones }, 'flowchart')
+  }
+  return normalizeDoc(blankDoc('flowchart', fallbackTitle || '未命名图纸'), 'flowchart')
+}
 
 const preview = ref(null)
 const diagramData = ref(null)
@@ -227,6 +252,24 @@ function flushAutosave() {
   clearTimeout(autosaveTimer)
   autosaveTimer = null
   if (lastDocPayload) writeAutosave(lastDocPayload.doc, lastDocPayload.imported)
+}
+
+function onTemplateApply(payload) {
+  if (!payload || !payload.key) return
+  const t = byKey(payload.key)
+  if (!t) return
+  const doc = buildTemplateDoc(t.key, t.name)
+  applyStoredDoc({ title: t.name, diagramType: 'flowchart', doc }, { silent: true })
+  toast('success', '已应用模板：' + t.name)
+}
+
+function onTemplateNew(payload) {
+  const key = payload && payload.key
+  const t = key ? byKey(key) : null
+  const title = t ? t.name : '未命名图纸'
+  const doc = buildTemplateDoc(key, title)
+  applyStoredDoc({ title, diagramType: 'flowchart', doc }, { silent: true })
+  toast('info', t ? ('已按模板新建：' + t.name) : '已新建空白图纸')
 }
 
 function goResult() {

@@ -6,6 +6,33 @@ export const AUTOSAVE_KEY = 'c2vsdx.autosave.v1'
 export const LIBRARY_KEY = 'c2vsdx.docs.v1'
 export const MAX_DOCS = 50
 export const MAX_BYTES = 4 * 1024 * 1024
+export const DEFAULT_TEMPLATE_KEY = 'c2vsdx.defaultTemplates.v1'
+
+function readDefaultTemplates(storage) {
+  if (!storage) return {}
+  let raw = null
+  try { raw = storage.getItem(DEFAULT_TEMPLATE_KEY) } catch { return {} }
+  if (!raw) return {}
+  let obj
+  try { obj = JSON.parse(raw) } catch { return {} }
+  return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {}
+}
+
+export function getDefaultTemplate(module, storage) {
+  const st = resolveStorage(storage)
+  const map = readDefaultTemplates(st)
+  const v = map[module]
+  return typeof v === 'string' && v ? v : null
+}
+
+export function setDefaultTemplate(module, key, storage) {
+  const st = resolveStorage(storage)
+  if (!st || typeof module !== 'string' || !module) return false
+  const map = readDefaultTemplates(st)
+  if (key == null || key === '') delete map[module]
+  else map[module] = String(key)
+  try { st.setItem(DEFAULT_TEMPLATE_KEY, JSON.stringify(map)); return true } catch { return false }
+}
 
 function defaultStorage() {
   try {

@@ -6,6 +6,9 @@ import {
   MAX_DOCS,
   MAX_BYTES,
   loadAutosave,
+  DEFAULT_TEMPLATE_KEY,
+  getDefaultTemplate,
+  setDefaultTemplate,
   saveAutosave,
   clearAutosave,
   listDocs,
@@ -136,4 +139,20 @@ test('坏条目过滤、重命名不改 updatedAt、删除', () => {
   assert.equal(deleteDoc('ok', st), true)
   assert.equal(getDoc('ok', st), null)
   assert.equal(deleteDoc('ok', st), false)
+})
+
+test('默认模板持久化：读取/设置/取消/容错', () => {
+  const st = makeStore()
+  assert.equal(getDefaultTemplate('flowchart', st), null)
+  assert.equal(setDefaultTemplate('flowchart', 'star', st), true)
+  assert.equal(getDefaultTemplate('flowchart', st), 'star')
+  assert.equal(setDefaultTemplate('flowchart', null, st), true)
+  assert.equal(getDefaultTemplate('flowchart', st), null)
+  assert.equal(setDefaultTemplate('flowchart', 'star', null), false)
+  st.setItem(DEFAULT_TEMPLATE_KEY, '{bad')
+  assert.equal(getDefaultTemplate('flowchart', st), null)
+  st.setItem(DEFAULT_TEMPLATE_KEY, JSON.stringify({ flowchart: 123 }))
+  assert.equal(getDefaultTemplate('flowchart', st), null)
+  assert.equal(setDefaultTemplate('flowchart', 'star', st), true)
+  assert.equal(setDefaultTemplate('flowchart', 'bad-key', st), true)
 })
