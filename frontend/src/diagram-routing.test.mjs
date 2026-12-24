@@ -112,3 +112,18 @@ test('pathWithHops 在交点插入 A 圆弧指令', () => {
   const d = pathWithHops(pts, cum, [{ s: 5, u: { x: 1, y: 0 } }], 0.5)
   assert.match(d, / A /)
 })
+
+test('computeHops 空间剪枝：远距离边不误配对、交叉结果与规则一致', () => {
+  const len = Math.hypot(10, 10)
+  const data = {
+    a: { pts: [{ x: 0, y: 0 }, { x: 10, y: 10 }], cum: [0, len], box: { x1: 0, y1: 0, x2:  10, y2: 10 } },
+    b: { pts: [{ x: 0, y: 10 }, { x: 10, y: 0 }], cum: [0, len], box: { x1:  0, y1: 0, x2: 10, y2: 10 } },
+    far: { pts: [{ x: 100, y: 100 }, { x: 110, y: 100 }], cum: [0, 10], box: { x1: 100, y1: 100, x2: 110, y2:  100 } },
+  }
+  const hops = computeHops([{ id: 'far', avoid: true }, { id: 'a', avoid: true }, { id: 'b', avoid: true }], data, { K: 72 })
+  assert.equal(hops.far.length, 0)
+  assert.equal(hops.a.length, 0)
+  assert.equal(hops.b.length, 1)
+  const hops2 = computeHops([{ id: 'a', avoid: false }, { id: 'b', avoid: false }], data, { K: 72 })
+  assert.equal(hops2.a.length, 0); assert.equal(hops2.b.length, 0)
+})

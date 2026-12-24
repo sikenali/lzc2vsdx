@@ -290,20 +290,25 @@ export function computeHops(edges, data, { K = DEFAULT_K, nodes = [] } = {}) {
     map[k] = []
   })
 
-  for (let i = 0; i < list.length; i++) {
-    for (let j = i + 1; j < list.length; j++) {
-      const A = list[i], B = list[j]
-      const ka = keyOf(A, i), kb = keyOf(B, j)
-      const da = dmap[ka], db = dmap[kb]
-      if (!da || !db) continue
-      // 直线/直角折线保持笔直与直角，不做半圆绕行
-      if (da.straight || db.straight || da.orth || db.orth) continue
-      const aOk = A.avoid !== false, bOk = B.avoid !== false
-      if (!aOk && !bOk) continue
-      // 包围盒快速排除
-      if (da.box.x2 < db.box.x1 - 2 * px || db.box.x2 < da.box.x1 - 2 * px ||
-        da.box.y2 < db.box.y1 - 2 * px || db.box.y2 < da.box.y1 - 2 * px) continue
-      const hk = (aOk && bOk) ? (ka > kb ? ka : kb) : (aOk ? ka : kb)
+  // 空间剪枝：按 x1 排序后仅与 x 区间重叠的候选配对，避免全量 O(n²)。
+  const items = []
+  list.forEach((e, i) => {
+    const key = keyOf(e, i)
+    const d = dmap[key]
+    if (!d || d.straight || d.orth) return
+    items.push({ e, key, d, ok: e.avoid !== false, box: d.box })
+  })
+  items.sort((a, b) => a.box.x1 - b.box.x1 || a.box.y1 - b.box.y1)
+  for (let ii = 0; ii < items.length; ii++) {
+    const A = items[ii]
+    for (let jj = ii + 1; jj < items.length; jj++) {
+      const B = items[jj]
+      if (B.box.x1 > A.box.x2 + 2 * px) break
+      if (!A.ok && !B.ok) continue
+      if (A.box.y2 < B.box.y1 - 2 * px || B.box.y2 < A.box.y1 - 2 * px) continue
+      const ka = A.key, kb = B.key
+      const da = A.d, db = B.d
+      const hk = (A.ok && B.ok) ? (ka > kb ? ka : kb) : (A.ok ? ka : kb)
       const hits = []
       for (let s = 0; s < da.pts.length - 1; s++) {
         for (let t = 0; t < db.pts.length - 1; t++) {

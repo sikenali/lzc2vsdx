@@ -1039,6 +1039,20 @@ function rerouteEdges({ skipHops = false } = {}) {
   }
 }
 
+// 仅重算与指定节点相连的边（拖拽增量路由）；时序图分支本身 O(edges) 复用原逻辑。
+function rerouteEdgesForNodes(ids, opts = {}) {
+  if (!model.value) return
+  if (activeModule.value === 'sequence') { rerouteEdges(opts); return }
+  const set = new Set(ids || [])
+  if (!set.size) return
+  const idxs = []
+  model.value.edges.forEach((e, i) => { if (set.has(e.source) || set.has(e.target)) idxs.push(i) })
+  if (!idxs.length) return
+  const subset = idxs.map((i) => model.value.edges[i])
+  const routed = routeAllEdges(model.value.nodes, subset, { avoid: opts.skipHops ? false : avoidOn() })
+  idxs.forEach((idx, k) => { model.value.edges[idx] = routed[k] })
+}
+
 function onCanvasDown(e) {
   if (e.button === 1 || spaceDown.value) {
     startPan(e)
@@ -1102,7 +1116,7 @@ function onCanvasMove(e) {
         node.y = ny
       }
       drag.moved = true
-      rerouteEdges({ skipHops: true })
+      rerouteEdgesForNodes(drag.group && drag.group.length > 1 ? drag.group.map((g) => g.id) : [drag.id], { skipHops: true })
     }
     return
   }

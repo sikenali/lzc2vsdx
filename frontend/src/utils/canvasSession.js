@@ -4,6 +4,7 @@
 
 export const K = 72
 const OFFSET = 16 / K // 复制/粘贴平移：16 像素（默认 K 下）
+const MAX_UNDO_HISTORY = 50 // 撤销历史上限：串行化快照更省内存，超出丢弃最旧
 
 function clone(v) {
   return JSON.parse(JSON.stringify(v))
@@ -58,19 +59,20 @@ export function createSession(getModel, { snap = true, K: k = K } = {}) {
     return v && v.value !== undefined ? v.value : v
   }
 
-  // 快照：只含可撤销字段；缺省用空数组，lifelines 保持 null/数组原样。
-  function snapshot(m) {
-    return {
-      nodes: clone(m.nodes || []),
-      edges: clone(m.edges || []),
-      zones: clone(m.zones || []),
-      lifelines: clone(m.lifelines === undefined ? null : m.lifelines),
-      fragments: clone(m.fragments || []),
-    }
+  // 快照序列化（JSON 串）：一次 stringify 代替深拷贝并省内存；恢复时才 parse。
+  function serialize(m) {
+    return JSON.stringify({
+      nodes: m.nodes || [],
+      edges: m.edges || [],
+      zones: m.zones || [],
+      lifelines: m.lifelines === undefined ? null : m.lifelines,
+      fragments: m.fragments || [],
+    })
   }
 
-  // 把快照写回模型，保留 module/width/height 等其余字段。
+  // 把快照写回模型（接受对象或 JSON 串），保留 module/width/height 等其余字段。
   function restore(m, snap) {
+    if (typeof snap === 'string') snap = JSON.parse(snap)
     m.nodes = snap.nodes
     m.edges = snap.edges
     m.zones = snap.zones
@@ -81,21 +83,22 @@ export function createSession(getModel, { snap = true, K: k = K } = {}) {
   function pushUndo() {
     const m = model()
     if (!m) return
-    undoStack.push(snapshot(m))
+    undoStack.push(serialize(m))
+    if (undoStack.length > MAX_UNDO_HISTORY) undoStack.shift()
     redoStack.length = 0
   }
 
   function undo() {
     const m = model()
     if (!m || !undoStack.length) return
-    redoStack.push(snapshot(m))
+    redoStack.push(serialize(m))
     restore(m, undoStack.pop())
   }
 
   function redo() {
     const m = model()
     if (!m || !redoStack.length) return
-    undoStack.push(snapshot(m))
+    undoStack.push(serialize(m))
     restore(m, redoStack.pop())
   }
 

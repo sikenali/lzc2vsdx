@@ -220,3 +220,29 @@ test('copyNodes/paste 多节点往返重映射', () => {
   assert.equal(copiedCross.target, 'c')
   assert.ok(Math.abs(out.nodes[0].x - (1 + OFF)) < 1e-9)
 })
+
+test('撤销历史串行化且上限 50：最旧快照被丢弃', () => {
+  const m = { nodes: [{ id: 'a', x: 0, y: 0, w: 1, h: 1 }], edges: [], zones: [], lifelines: null, fragments: [] }
+  const s = createSession(() => m)
+  for (let i = 1; i <= 60; i++) { s.pushUndo(); m.nodes[0].x = i }
+  let steps = 0
+  while (s.canUndo) { s.undo(); steps++ }
+  assert.equal(steps, 50)
+  assert.equal(m.nodes[0].x, 10)
+  assert.equal(s.canRedo, true)
+  s.redo()
+  assert.equal(m.nodes[0].x, 11)
+})
+
+test('撤销快照串行化后仍保留 edges/zones/lifelines/fragments 字段', () => {
+  const m = { nodes: [{ id: 'a', x: 0, y: 0, w: 1, h: 1 }], edges: [{ id: 'e', source: 'a', target: 'a', label: 'L' }], zones: [{ id: 'z' }], lifelines: [{ id: 'a', y2: 2 }], fragments: [{ label: 'f' }] }
+  const s = createSession(() => m)
+  s.pushUndo()
+  m.nodes[0].x = 9; m.edges[0].label = 'X'; m.zones = []; m.lifelines = []; m.fragments = []
+  s.undo()
+  assert.equal(m.nodes[0].x, 0)
+  assert.equal(m.edges[0].label, 'L')
+  assert.deepEqual(m.zones, [{ id: 'z' }])
+  assert.deepEqual(m.lifelines, [{ id: 'a', y2: 2 }])
+  assert.deepEqual(m.fragments, [{ label: 'f' }])
+})
