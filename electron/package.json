@@ -27,7 +27,8 @@
     "files": [
       "main.js",
       "preload.js",
-      "package.json"
+      "package.json",
+      "perf.js"
     ],
     "extraResources": [
       {
