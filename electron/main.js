@@ -4,10 +4,27 @@ const fs = require('fs')
 const http = require('http')
 const net = require('net')
 const path = require('path')
+const { createPerfRecorder } = require('./perf.js')
 
 let backend = null
 let mainWindow = null
 let backendLog = null
+
+// --perf：仅当命令行带 --perf 或环境变量启用，记录启动各阶段并落盘 userData/perf.json。
+const PERF_ENABLED = process.argv.includes('--perf') || process.env.C2VSDX_PERF === '1'
+const PERF_START = Date.now()
+let perf = null
+let perfTimingDone = false
+
+if (PERF_ENABLED) {
+  perf = createPerfRecorder({
+    start: PERF_START,
+    write: (text) => {
+      try { fs.writeFileSync(path.join(app.getPath('userData'), 'perf.json'), text) } catch {}
+    },
+  })
+  perf.mark('main:start')
+}
 
 const isDev = !app.isPackaged || process.env.ELECTRON_DEV === '1'
 
@@ -185,6 +202,13 @@ function stopBackend() {
 }
 
 async function createWindow() {
+  const perfOnce = new Set()
+  const markPerf = (name, extra) => {
+    if (!perf || perfOnce.has(name)) return
+    perfOnce.add(name)
+    perf.mark(name, extra)
+  }
+  markPerf('window:create:start')
   let port = 5000
   if (!isDev) {
     port = await getFreePort()
@@ -210,7 +234,31 @@ async function createWindow() {
     },
   })
 
-  mainWindow.once('ready-to-show', () => mainWindow.show())
+  markPerf('window:created')
+  mainWindow.once('ready-to-show', () => {
+    markPerf('window:ready-to-show')
+    mainWindow.show()
+  })
+  mainWindow.webContents.on('dom-ready', () => markPerf('webContents:dom-ready'))
+  mainWindow.webContents.on('did-fail-load', (_e, code, desc, url, isMain) => {
+    markPerf('webContents:did-fail-load', { code, desc, url, isMain })
+  })
+  mainWindow.webContents.on('render-process-gone', (_e, details) => {
+    markPerf('webContents:render-process-gone', { reason: details && details.reason, exitCode: details && details.exitCode })
+  })
+  mainWindow.webContents.on('did-finish-load', () => {
+    markPerf('webContents:did-finish-load')
+    if (perf && !perfTimingDone) {
+      perfTimingDone = true
+      const timingJs = "(() => { const n = performance.getEntriesByType('navigation')[0] || {}; const p = (performance.getEntriesByType('paint') || []).find((x) => x.name === 'first-contentful-paint') || {}; return { domContentLoaded: n.domContentLoadedEventEnd || null, loadEventEnd: n.loadEventEnd || null, firstContentfulPaint: p.startTime || null } })()"
+      mainWindow.webContents.executeJavaScript(timingJs).then((timing) => {
+        markPerf('renderer:timing', timing && typeof timing === 'object' ? timing : {})
+        perf.flush({ electron: process.versions.electron, platform: process.platform })
+      }).catch(() => {
+        perf.flush({ electron: process.versions.electron, platform: process.platform })
+      })
+    }
+  })
   // #1 通知渲染进程最大化状态（切换 最大化/还原 图标）
   mainWindow.on('maximize', () => mainWindow?.webContents.send('window:maximize-changed', true))
   mainWindow.on('unmaximize', () => mainWindow?.webContents.send('window:maximize-changed', false))
@@ -221,6 +269,7 @@ async function createWindow() {
 
   const url = isDev ? 'http://127.0.0.1:5173' : `http://127.0.0.1:${port}`
   await mainWindow.loadURL(url)
+  markPerf('window:loadURL-resolved')
 }
 
 const gotLock = app.requestSingleInstanceLock()
@@ -238,6 +287,7 @@ if (!gotLock) {
   })
 
   app.whenReady().then(async () => {
+    if (perf) perf.mark('app:ready')
     session.defaultSession.on('will-download', (event, item, webContents) => {
       const win = BrowserWindow.fromWebContents(webContents)
       const filename = item.getFilename()
@@ -270,6 +320,7 @@ if (!gotLock) {
 
 app.on('before-quit', () => {
   app.isQuitting = true
+  if (perf) perf.flush({ electron: process.versions.electron, platform: process.platform })
   stopBackend()
 })
 
