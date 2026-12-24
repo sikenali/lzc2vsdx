@@ -19,7 +19,7 @@ button, input, textarea, select {
   border: none; outline: none; background: none;
 }
 button { cursor: pointer; }
-a { color: var(--tech-cyan); text-decoration: none; }
+a { color: var(--link); text-decoration: none; }
 ul, ol { list-style: none; }
 
 /* §1.6 Focus Ring：3px 电光青虚化外环 */

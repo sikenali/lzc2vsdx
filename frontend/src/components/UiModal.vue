@@ -19,7 +19,7 @@ const props = defineProps({
   width:      { type: String, default: '88vw' },
   maxWidth:   { type: [Number, String], default: 1100 },
   height:     { type: String, default: '86vh' },
-  radius:     { type: [Number, String], default: 14 },
+  radius:     { type: [Number, String], default: 16 },
 })
 
 const emit = defineEmits(['update:modelValue'])

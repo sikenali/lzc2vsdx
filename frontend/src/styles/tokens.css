@@ -34,11 +34,13 @@
   --color-bg-footer:      rgba(244, 247, 250, 0.85);
   --bg-rgb:               244, 247, 250;
 
+  --link:                 #0A6B5A;   /* 浅色链接：深青（tech-cyan 作文字仅 1.78:1）*/
+
   --color-text-primary:   #0D1B2A;
   --color-text-body:      #1A2A3A;
   --color-text-secondary: #4A5568;
-  --color-text-muted:     #718096;
-  --color-text-faint:     #A0AEC0;
+  --color-text-muted:     #5A6B80;   /* ≥4.5:1 on bg/card（正文级次要文本）*/
+  --color-text-faint:     #6E7C91;   /* ≥3:1（最弱层级/辅助文本，AA-large）*/
 
   --color-border:         #D4DEEB;
   --color-border-soft:    #E8EDF4;
@@ -60,7 +62,6 @@
   --brand-blue:    #4A9EFF;
 
   /* §1.4 常规阴影 */
-  --shadow-xs:   0 1px 3px rgba(0, 0, 0, 0.04);
   --shadow-sm:   0 1px 3px rgba(0, 0, 0, 0.04);
   --shadow-md:   0 4px 16px rgba(0, 0, 0, 0.06);
   --shadow-lg:   0 8px 32px rgba(0, 0, 0, 0.08);
@@ -83,9 +84,11 @@
   --t-modal: 200ms;
 
   /* ── 字体族 ─────────────────────────────────────────────── */
-  --font-display: 'Space Grotesk', sans-serif;
-  --font-mono:    'JetBrains Mono', monospace;
-  --font-body:    'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  /* Space Grotesk / Inter / JetBrains Mono 均无中文字形；
+     中文回退到 PingFang SC / Microsoft YaHei（系统中文，保证渲染一致） */
+  --font-display: 'Space Grotesk', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono:    'JetBrains Mono', 'PingFang SC', 'Microsoft YaHei', monospace;
+  --font-body:    'Inter', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
   --font-family-cn: 'SourceHanSans SC', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-family-en: var(--font-body);
   --font: var(--font-body);
@@ -210,11 +213,13 @@
   --color-bg-footer:      rgba(15, 22, 35, 0.92);
   --bg-rgb:               15, 22, 35;
 
+  --link:                 var(--tech-cyan);
+
   --color-text-primary:   #E8EEF5;
   --color-text-body:      #C8D3E0;
   --color-text-secondary: #94A3B8;
-  --color-text-muted:     #64748B;
-  --color-text-faint:     #475569;
+  --color-text-muted:     #7C8FA6;   /* ≥4.5:1 on bg/card */
+  --color-text-faint:     #708096;   /* ≥4.5:1 on bg */
 
   --color-border:         #1E2A3A;
   --color-border-soft:    #162030;
@@ -234,7 +239,6 @@
   --brand-green:   #00D4AA;
   --brand-blue:    #6BB3FF;
 
-  --shadow-xs:  0 1px 3px rgba(0, 0, 0, 0.50);
   --shadow-sm:  0 1px 3px rgba(0, 0, 0, 0.50);
   --shadow-md:  0 4px 16px rgba(0, 0, 0, 0.60);
   --shadow-lg:  0 8px 32px rgba(0, 0, 0, 0.70);

@@ -103,12 +103,12 @@ const router = useRouter()
 
 /* §2.3.2 brand 色板对应 6 类图表 */
 const types = [
-  { key: 'flowchart',    title: '流程图',  desc: '节点流转与分支',  icon: 'ri-flow-chart',         iconColor: '#FFB347', iconBg: 'rgba(255,179,71,0.1)',     svg: DIAGRAM_ICONS.flowchart },
-  { key: 'sequence',     title: '时序图',  desc: '参与者消息交互',  icon: 'ri-time-line',          iconColor: '#4A9EFF', iconBg: 'rgba(74,158,255,0.1)',     svg: DIAGRAM_ICONS.sequence },
-  { key: 'composition',  title: '组成图',  desc: '模块构成拆解',    icon: 'ri-stack-line',         iconColor: '#00D4AA', iconBg: 'rgba(var(--tech-cyan-rgb),0.1)', svg: DIAGRAM_ICONS.composition },
-  { key: 'component',    title: '关系图',  desc: '实体关联映射',    icon: 'ri-links-line',         iconColor: '#00A878', iconBg: 'rgba(0,168,120,0.1)',      svg: DIAGRAM_ICONS.component },
-  { key: 'architecture', title: '架构图',  desc: '分层系统架构',    icon: 'ri-building-2-line',    iconColor: '#94A3B8', iconBg: 'rgba(148,163,184,0.1)',    svg: DIAGRAM_ICONS.architecture },
-  { key: 'swimlane',     title: '泳道图',  desc: '跨角色流程泳道',  icon: 'ri-layout-column-line', iconColor: '#FF4D6D', iconBg: 'rgba(255,77,109,0.1)',     svg: DIAGRAM_ICONS.swimlane },
+  { key: 'flowchart',    title: '流程图',  desc: '节点流转与分支',  icon: 'ri-flow-chart',         iconColor: 'var(--brand-gold)',  iconBg: 'rgba(255,179,71,0.1)',     svg: DIAGRAM_ICONS.flowchart },
+  { key: 'sequence',     title: '时序图',  desc: '参与者消息交互',  icon: 'ri-time-line',          iconColor: 'var(--brand-blue)',  iconBg: 'rgba(74,158,255,0.1)',     svg: DIAGRAM_ICONS.sequence },
+  { key: 'composition',  title: '组成图',  desc: '模块构成拆解',    icon: 'ri-stack-line',         iconColor: 'var(--tech-cyan)',    iconBg: 'rgba(var(--tech-cyan-rgb),0.1)', svg: DIAGRAM_ICONS.composition },
+  { key: 'component',    title: '关系图',  desc: '实体关联映射',    icon: 'ri-links-line',         iconColor: 'var(--brand-green)',  iconBg: 'rgba(0,168,120,0.1)',      svg: DIAGRAM_ICONS.component },
+  { key: 'architecture', title: '架构图',  desc: '分层系统架构',    icon: 'ri-building-2-line',    iconColor: 'var(--ink-3)',        iconBg: 'rgba(148,163,184,0.1)',    svg: DIAGRAM_ICONS.architecture },
+  { key: 'swimlane',     title: '泳道图',  desc: '跨角色流程泳道',  icon: 'ri-layout-column-line', iconColor: 'var(--brand-red)',    iconBg: 'rgba(255,77,109,0.1)',     svg: DIAGRAM_ICONS.swimlane },
 ]
 const TYPE_KEYS = types.map((t) => t.key)
 

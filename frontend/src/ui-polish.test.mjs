@@ -176,7 +176,7 @@ test('UiModal 深空毛玻璃底（仅 dark）+ scale 入场（§8.1）', async 
   assert.match(modal, /background:\s*var\(--bg-card\)/)
   assert.match(modal, /\[data-theme="dark"\][\s\S]*rgba\(10,\s*22,\s*40,\s*0\.9[0-9]\)/)
   assert.match(modal, /scale\(0\.97\)/)
-  assert.match(modal, /default:\s*14/)       // radius 14px
+  assert.match(modal, /default:\s*16/)       // radius 16px（token 阶梯 lg）
 })
 
 test('AppFooter 48px + tech-cyan 链接（§2.1）', async () => {

@@ -162,9 +162,9 @@ function settings() { emit('open-settings') }
 .nav-icon  { font-size: 16px; flex-shrink: 0; line-height: 1; }
 .nav-label { font-size: 13px; font-weight: 500; letter-spacing: 0.2px; }
 
-/* 品牌色图标 */
-.nav-item.color-gold .nav-icon { color: #FFB347; }
-.nav-item.color-blue .nav-icon { color: #4A9EFF; }
+/* 品牌色图标（token，深色主题随 --brand-* 变化） */
+.nav-item.color-gold .nav-icon { color: var(--brand-gold); }
+.nav-item.color-blue .nav-icon { color: var(--brand-blue); }
 .nav-item.active.color-gold .nav-icon { color: var(--tech-cyan); }
 .nav-item.active.color-blue .nav-icon { color: var(--tech-cyan); }
 

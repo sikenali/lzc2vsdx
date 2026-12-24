@@ -53,7 +53,7 @@
       </div>
       <div class="hint-row actions-hint">
         <i class="ri-information-line"></i>
-        <span>生成完成后会自动跳转到结果页，可预览并下载 .vsdx 文件</span>
+        <span>生成完成后会自动跳转到结果页，可预览并下载 Visio 文件</span>
       </div>
     </template>
   </div>

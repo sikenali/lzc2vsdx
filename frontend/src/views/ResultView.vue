@@ -71,7 +71,7 @@
           <i class="ri-arrow-go-back-line"></i><span>返回重新上传</span>
         </button>
         <button class="btn-primary export-btn" @click="download">
-          <i class="ri-download-line"></i><span>导出 VSDX 文件</span>
+          <i class="ri-download-line"></i><span>导出 Visio 文件</span>
         </button>
       </div>
     </template>
@@ -92,6 +92,7 @@ import TweakDrawer from '../components/TweakDrawer.vue'
 import { downloadUrl, getJob, tweakJob } from '../api/client'
 import { loadSession, saveSession } from '../api/store'
 import { toast } from '../utils/toast'
+import { saveResponseBlob } from '../utils/fileSave.js'
 
 const route      = useRoute()
 const router     = useRouter()
@@ -144,7 +145,7 @@ function regenerate()  { router.push(job.value?.mode === 'image' ? '/image' : '/
 
 async function download() {
   if (!job.value?.downloadable) {
-    toast('warning', job.value?.warning || '当前环境无法导出 .vsdx，请在 Windows + Visio 上运行后端')
+    toast('warning', job.value?.warning || '后端尚未生成可下载文件，请稍后重试')
     return
   }
   try {
@@ -153,16 +154,9 @@ async function download() {
       const body = await response.json().catch(() => ({}))
       throw new Error(body.error || `下载失败 (${response.status})`)
     }
-    const blob = await response.blob()
-    const url  = URL.createObjectURL(blob)
-    const link = document.createElement('a')
     const safe = (job.value.title || 'diagram').replace(/[\\/:*?"<>|]/g, '')
-    link.href = url
-    link.download = `${safe || 'diagram'}.vsdx`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    // 文件名与扩展名由后端 Content-Disposition 决定（.vsdx / .vdx）
+    await saveResponseBlob(response, safe || 'diagram')
   } catch (e) { toast('error', e.message) }
 }
 

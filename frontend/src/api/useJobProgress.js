@@ -22,7 +22,7 @@ export function useJobProgress(mode) {
   const stages = computed(() => job.value?.stages || [
     { key: 'analyze', label: mode === 'image' ? '图片解析' : '文本解析', status: 'pending', detail: '' },
     { key: 'structure', label: mode === 'image' ? '结构识别' : '语义理解与结构抽取', status: 'pending', detail: '' },
-    { key: 'render', label: 'VSDX 生成', status: 'pending', detail: '' },
+    { key: 'render', label: 'Visio 生成', status: 'pending', detail: '' },
   ])
 
   function finish(data) {

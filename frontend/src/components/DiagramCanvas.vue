@@ -529,7 +529,7 @@ import {
   rasterizePNG,
 } from '../utils/exporters.js'
 import { parse as parseImport } from '../utils/importers.js'
-import { saveText, saveBlob, dataUrlToBlob } from '../utils/fileSave.js'
+import { saveText, saveBlob, dataUrlToBlob, saveResponseBlob } from '../utils/fileSave.js'
 
 const props = defineProps({
   preview: { type: Object, default: null },
@@ -1873,15 +1873,8 @@ async function download() {
       const body = await response.json().catch(() => ({}))
       throw new Error(body.error || `下载失败 (${response.status})`)
     }
-    const blob = await response.blob()
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
     // 文件名与扩展名由后端 Content-Disposition 决定（.vsdx / .vdx）
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    await saveResponseBlob(response, `diagram-${props.jobId}`)
   } catch (e) {
     toast('error', e.message)
   }

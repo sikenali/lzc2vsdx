@@ -38,11 +38,11 @@
       <!-- A.11: handler 内守卫，不灰置 -->
       <button class="btn-primary generate-btn" @click="generate">
         <i :class="loading ? 'ri-loader-4-line spin' : 'ri-magic-line'"></i>
-        <span>{{ loading ? '正在识别…' : '生成 VSDX 文件' }}</span>
+        <span>{{ loading ? '正在识别…' : '生成 Visio 文件' }}</span>
       </button>
       <div class="hint-row">
         <i class="ri-information-line"></i>
-        <span>生成后可下载 .vsdx 文件，兼容 Visio 2016 及以上版本，支持二次编辑</span>
+        <span>生成后可下载 Visio 文件，兼容 Visio 2016 及以上版本，支持二次编辑</span>
       </div>
     </div>
   </div>

@@ -88,12 +88,12 @@ function go(path) { router.push(path) }
 }
 
 .sidenav-icon { font-size: 19px; line-height: 1; flex-shrink: 0; }
-.sidenav-btn .ri-file-text-line { color: #FFB347; }
-.sidenav-btn .ri-image-line     { color: #4A9EFF; }
+.sidenav-btn .ri-file-text-line { color: var(--brand-gold); }
+.sidenav-btn .ri-image-line     { color: var(--brand-blue); }
 .sidenav-btn.active .sidenav-icon { color: var(--tech-cyan); }
 
 .sidenav-label {
-  font-size: 10px; line-height: 1; white-space: nowrap; color: inherit;
+  font-size: 11px; line-height: 1; white-space: nowrap; color: inherit;
   font-family: var(--font-display);
 }
 
@@ -105,7 +105,7 @@ function go(path) { router.push(path) }
 /* 底部版本号 */
 .sidenav-footer { padding-bottom: 14px; text-align: center; }
 .sidenav-version {
-  font-size: 9px; color: var(--ink-4); white-space: nowrap;
+  font-size: 10px; color: var(--ink-4); white-space: nowrap;
   font-family: var(--font-mono);
 }
 
