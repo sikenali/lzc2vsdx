@@ -124,6 +124,14 @@ function prepareIcon(item, nodeId) {
   return { viewBox: vb, inner }
 }
 
+// 导入态线缆字段回写：edited 允许显式 null（清除）；未编辑仅保留 base 既有键。
+export function syncCableToDoc(edge, base) {
+  if (!edge) return {}
+  if (edge._edited && edge._edited.cableType) return { cableType: edge.cableType ?? null }
+  if (base && Object.hasOwn(base, 'cableType')) return { cableType: base.cableType }
+  return {}
+}
+
 // 语义 extras 判据：仅对画布边 _edited 标记且值非 null 的字段输出 snake_case 键。
 export function edgeExtras(edge) {
   const ex = edge && edge._edited
@@ -203,7 +211,7 @@ export function normalizeDoc(raw, fallbackModule = 'flowchart') {
         arrow: normalizeArrow(e.arrow),
         seqY: e.seqY == null ? null : Number(e.seqY),
         ...('cableType' in e ? { cableType: normalizeCable(e.cableType) } : {}),
-        ...('msgType' in e ? { msgType: canvasMsgToDoc(normalizeMsgType(e.msgType)) } : {}),
+        ...(('msgType' in e) ? { msgType: e.msgType == null ? null : canvasMsgToDoc(normalizeMsgType(e.msgType)) } : {}),
       }
     })
 
@@ -252,7 +260,7 @@ export function docFromCanvas(model, baseData, diagramType, title) {
     label: e.label == null ? '' : String(e.label),
     style: normalizeEdgeStyle(e.style || (e.dashed ? 'dashed' : 'solid')),
     cableType: e.cableType || null,
-    msgType: e.msgType ? canvasMsgToDoc(e.msgType) : null,
+    ...(e.msgType ? { msgType: canvasMsgToDoc(e.msgType) } : {}),
     width: e.width == null ? 2 : Number(e.width),
     color: resolveColor(e.color, PALETTE['--diagram-line']),
     opacity: e.opacity == null ? 100 : Number(e.opacity),

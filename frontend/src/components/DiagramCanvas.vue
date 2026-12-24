@@ -453,7 +453,7 @@
         </div>
         <div class="edge-row">
           <span class="edge-row-label">标签</span>
-          <input class="edge-label-input" :value="edgeLabelDraft" @input="edgeLabelDraft = $event.target.value" @keydown.enter.prevent="commitEdgeLabel" @keydown.esc.prevent="cancelEdgeLabel" @blur="commitEdgeLabel" @pointerdown.stop spellcheck="false" />
+          <input class="edge-label-input" :value="edgeLabelDraft" @input="edgeLabelDraft = $event.target.value" @focus="onEdgeLabelFocus" @keydown.enter.prevent="commitEdgeLabel" @keydown.esc.prevent="cancelEdgeLabel" @blur="commitEdgeLabel" @pointerdown.stop spellcheck="false" />
         </div>
         <div class="edge-row">
           <span class="edge-row-label">颜色</span>
@@ -490,7 +490,7 @@ import {
 } from '../utils/diagramGeometry.js'
 import { downloadUrl } from '../api/client'
 import { toast } from '../utils/toast'
-import { K, normalizeDoc, docFromCanvas, docToCanvas, edgeExtras } from '../utils/docModel.js'
+import { K, normalizeDoc, docFromCanvas, docToCanvas, edgeExtras, syncCableToDoc } from '../utils/docModel.js'
 import { routeAllEdges } from '../utils/diagramRouting.js'
 import { isTopologyShape } from './shapeLibrary.js'
 import { createSession } from '../utils/canvasSession.js'
@@ -637,7 +637,32 @@ const edgePanelStyle = computed(() => {
 })
 
 const edgeLabelDraft = ref('')
-watch(selectedEdge, (e) => { edgeLabelDraft.value = e?.label || '' }, { immediate: true })
+const edgeLabelEditing = ref(false)
+let edgeLabelEdit = null
+watch(selectedEdge, (e) => {
+  if (edgeLabelEditing.value && edgeLabelEdit && e !== edgeLabelEdit) {
+    // 选择切换时先把待提交文本落回原编辑边，避免 blur 竞态丢文本/串边
+    const editingEdge = edgeLabelEdit
+    const v = edgeLabelDraft.value
+    if (v !== (editingEdge.label || '')) {
+      pushUndo()
+      editingEdge.label = v
+      sync()
+    }
+    edgeLabelEdit = null
+    edgeLabelEditing.value = false
+    edgeLabelDraft.value = e?.label || ''
+    return
+  }
+  if (!edgeLabelEditing.value) edgeLabelDraft.value = e?.label || ''
+}, { immediate: true })
+
+function onEdgeLabelFocus() {
+  const e = selectedEdge.value
+  if (!e) return
+  edgeLabelEdit = e
+  edgeLabelEditing.value = true
+}
 
 function edgeHasTopology(edge) {
   if (!edge) return false
@@ -722,18 +747,28 @@ function stepEdgeWidth(delta) {
   sync()
 }
 
+function finishEdgeLabelEdit() {
+  edgeLabelEdit = null
+  edgeLabelEditing.value = false
+  edgeLabelDraft.value = selectedEdge.value?.label || ''
+}
+
 function commitEdgeLabel() {
-  const e = selectedEdge.value
-  if (!e) return
+  const edit = edgeLabelEdit
+  if (!edit) return
   const v = edgeLabelDraft.value
-  if (v === (e.label || '')) return
+  if (v === (edit.label || '')) return finishEdgeLabelEdit()
   pushUndo()
-  e.label = v
+  edit.label = v
   sync()
+  finishEdgeLabelEdit()
 }
 
 function cancelEdgeLabel() {
-  edgeLabelDraft.value = selectedEdge.value?.label || ''
+  const e = edgeLabelEdit || selectedEdge.value
+  edgeLabelEdit = null
+  edgeLabelEditing.value = false
+  edgeLabelDraft.value = e?.label || ''
 }
 
 function clamp(v, min, max) {
@@ -1444,7 +1479,7 @@ function syncDocFromModel() {
       width: e.width == null ? (base.width || 2) : Number(e.width),
       color: e.color || base.color || '#C9C2B4',
       opacity: base.opacity == null ? 100 : Number(base.opacity),
-      cableType: e.cableType ?? base.cableType ?? null,
+      ...syncCableToDoc(e, base),
       ...(e._edited && e._edited.msgType
         ? { msgType: canvasMsgToDoc(e.msgType) }
         : (base.msgType != null ? { msgType: base.msgType } : {})),

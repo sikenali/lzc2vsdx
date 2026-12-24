@@ -63,3 +63,11 @@ test('图纸库弹窗结构、动作与无原生 confirm/prompt', () => {
   assert.equal(/\bconfirm\s*\(/.test(modal), false)
   assert.equal(/\bprompt\s*\(/.test(modal), false)
 })
+
+test('导入文档元数据同步：非 storedDoc 载入时更新标题与类型', () => {
+  assert.match(tv, /const TYPE_KEYS = types\.map/)
+  assert.match(tv, /function onDocUpdate\([^)]*\)[\s\S]{0,1200}payload\.imported/)
+  assert.match(tv, /storedDoc\.value && storedDoc\.value\.doc === payload\.doc/)
+  assert.match(tv, /TYPE_KEYS\.includes\(/)
+  assert.match(tv, /generatedTitle\.value = payload\.doc\.name/)
+})

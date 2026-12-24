@@ -97,6 +97,7 @@ const types = [
   { key: 'architecture', title: '架构图',  desc: '分层系统架构',    icon: 'ri-building-2-line',    iconColor: '#94A3B8', iconBg: 'rgba(148,163,184,0.1)',    svg: DIAGRAM_ICONS.architecture },
   { key: 'swimlane',     title: '泳道图',  desc: '跨角色流程泳道',  icon: 'ri-layout-column-line', iconColor: '#FF4D6D', iconBg: 'rgba(255,77,109,0.1)',     svg: DIAGRAM_ICONS.swimlane },
 ]
+const TYPE_KEYS = types.map((t) => t.key)
 
 const selected = ref('flowchart')
 const model = ref('c2vsdx-graph-v2')
@@ -181,7 +182,17 @@ function applyStoredDoc(entry, opts = {}) {
 
 function onDocUpdate(payload) {
   if (!payload || !payload.doc || !Array.isArray(payload.doc.nodes)) return
+  const prevDoc = currentDoc.value
   currentDoc.value = payload.doc
+  if (payload.imported && payload.doc !== prevDoc) {
+    // 图纸库/自动恢复的文档由 applyStoredDoc 设定权威元数据，避免被旧 doc.name 覆盖
+    const fromStore = storedDoc.value && storedDoc.value.doc === payload.doc
+    if (!fromStore) {
+      const t = payload.doc.module
+      if (TYPE_KEYS.includes(t)) { generatedType.value = t; selected.value = t }
+      if (payload.doc.name) generatedTitle.value = payload.doc.name
+    }
+  }
   lastDocPayload = payload
   scheduleAutosave(payload)
 }

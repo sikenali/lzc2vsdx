@@ -21,9 +21,17 @@ test('连线属性 handler 与判据标记齐全', () => {
   for (const mark of ["markEdgeEdited(e, 'style')", "markEdgeEdited(e, 'arrow')", "markEdgeEdited(e, 'cableType')", "markEdgeEdited(e, 'msgType')", "markEdgeEdited(e, 'color')", "markEdgeEdited(e, 'width')"]) {
     assert.ok(canvas.includes(mark), '缺少标记 ' + mark)
   }
-  assert.match(canvas, /function commitEdgeLabel\(\)[\s\S]{0,200}if \(v === \(e\.label \|\| ''\)\) return/)
-  assert.match(canvas, /function cancelEdgeLabel\(\)[\s\S]{0,80}edgeLabelDraft\.value = selectedEdge\.value\?\.label \|\| ''/)
+  assert.match(canvas, /function commitEdgeLabel\(\)[\s\S]{0,300}if \(v === \(edit\.label \|\| ''\)\) return finishEdgeLabelEdit\(\)/)
+  assert.match(canvas, /function cancelEdgeLabel\(\)[\s\S]{0,200}edgeLabelDraft\.value = e\?\.label \|\| ''/)
   assert.match(canvas, /edge-label-input/)
   assert.match(canvas, /isTypingTarget/)
   assert.match(canvas, /function setEdgeStyle[\s\S]{0,200}pushUndo\(\)[\s\S]{0,40}e\.style = style/)
+})
+
+test('边标签编辑捕获编辑对象：切换选择不误提交/不丢文本', () => {
+  assert.match(canvas, /@focus="onEdgeLabelFocus"/)
+  assert.match(canvas, /function onEdgeLabelFocus\(\)/)
+  assert.match(canvas, /function commitEdgeLabel\(\)[\s\S]{0,400}edit\.label/)
+  assert.match(canvas, /edgeLabelEdit && e !== edgeLabelEdit/)
+  assert.match(canvas, /function cancelEdgeLabel\(\)[\s\S]{0,200}edgeLabelEdit = null/)
 })

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeDoc, docToCanvas, docFromCanvas, edgeExtras } from './utils/docModel.js'
+import { normalizeDoc, docToCanvas, docFromCanvas, edgeExtras, syncCableToDoc } from './utils/docModel.js'
 
 const node = (id, type = 'rectangle') => ({ id, type, x: 0, y: 0, w: 100, h: 60, label: id })
 const rawDoc = (edges, module = 'flowchart') => ({
@@ -100,7 +100,7 @@ test('docFromCanvas 往返保真', () => {
   assert.equal(out.edges[1].msgType, 'async')
   assert.equal(out.edges[1].arrow, 'none')
   assert.equal(out.edges[2].style, 'dashed')
-  assert.equal(out.edges[2].msgType, null)
+  assert.equal('msgType' in out.edges[2], false)
 })
 
 test('edgeExtras 仅发 _edited 键', () => {
@@ -111,4 +111,26 @@ test('edgeExtras 仅发 _edited 键', () => {
   )
   assert.deepEqual(edgeExtras({ _edited: { width: true }, width: null }), {})
   assert.deepEqual(edgeExtras({ _edited: { opacity: true }, opacity: 0 }), { opacity: 0 })
+})
+
+test('导入态线缆清除持久化：edited null 覆盖 base，未改不增键', () => {
+  assert.deepEqual(syncCableToDoc({ cableType: null, _edited: { cableType: true } }, { cableType: 'fiber' }), { cableType: null })
+  assert.deepEqual(syncCableToDoc({ cableType: 'fiber', _edited: {} }, { cableType: 'fiber' }), { cableType: 'fiber' })
+  assert.deepEqual(syncCableToDoc({ cableType: null, _edited: {} }, {}), {})
+  assert.deepEqual(syncCableToDoc({ cableType: null, _edited: { cableType: true } }, {}), { cableType: null })
+})
+
+test('非时序 msgType null 往返稳定且不物化', () => {
+  const norm = normalizeDoc(rawDoc([{ id: 'e', from: 'a', to: 'b', msgType: null }]), 'flowchart')
+  assert.equal(norm.edges[0].msgType, null)
+  assert.equal('msgType' in norm.edges[0], true)
+  const model = {
+    nodes: [node('a'), node('b')],
+    edges: [{ id: 'e', source: 'a', target: 'b', label: '', style: 'solid', arrow: 'end' }],
+    zones: [],
+  }
+  const out = docFromCanvas(model, null, 'flowchart', 'T')
+  assert.equal('msgType' in out.edges[0], false)
+  const back = docToCanvas(normalizeDoc(out, 'flowchart'))
+  assert.equal(back.edges[0].msgType, null)
 })
