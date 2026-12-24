@@ -406,6 +406,70 @@
         <button @click="menuDuplicate"><i class="ri-file-copy-2-line"></i><span>重复</span></button>
         <button class="danger" @click="menuDelete"><i class="ri-delete-bin-line"></i><span>删除</span></button>
       </div>
+
+      <!-- 连线属性浮层：选中连线时显示（Esc/空白/选节点关闭） -->
+      <div
+        v-if="selectedEdge"
+        class="edge-panel"
+        :style="edgePanelStyle"
+        @pointerdown.stop
+        @contextmenu.prevent
+      >
+        <div class="edge-panel-title">连线属性</div>
+        <div class="edge-row">
+          <span class="edge-row-label">线型</span>
+          <div class="edge-seg">
+            <button type="button" :class="{ active: (selectedEdge.style || (selectedEdge.dashed ? 'dashed' : 'solid')) === 'solid' }" @click="setEdgeStyle('solid')">实线</button>
+            <button type="button" :class="{ active: (selectedEdge.style || (selectedEdge.dashed ? 'dashed' : 'solid')) === 'dashed' }" @click="setEdgeStyle('dashed')">虚线</button>
+            <button type="button" :class="{ active: (selectedEdge.style || (selectedEdge.dashed ? 'dashed' : 'solid')) === 'dotted' }" @click="setEdgeStyle('dotted')">点线</button>
+          </div>
+        </div>
+        <div class="edge-row">
+          <span class="edge-row-label">箭头</span>
+          <div class="edge-seg">
+            <button type="button" :class="{ active: (selectedEdge.arrow || 'end') === 'none' }" @click="setEdgeArrow('none')">无</button>
+            <button type="button" :class="{ active: (selectedEdge.arrow || 'end') === 'end' }" @click="setEdgeArrow('end')">终点</button>
+            <button type="button" :class="{ active: (selectedEdge.arrow || 'end') === 'start' }" @click="setEdgeArrow('start')">起点</button>
+            <button type="button" :class="{ active: (selectedEdge.arrow || 'end') === 'both' }" @click="setEdgeArrow('both')">双向</button>
+          </div>
+        </div>
+        <div v-if="edgeHasTopology(selectedEdge)" class="edge-row">
+          <span class="edge-row-label">线缆</span>
+          <div class="edge-seg">
+            <button type="button" :class="{ active: (selectedEdge.cableType || null) === 'ethernet' }" @click="setEdgeCable('ethernet')">网线</button>
+            <button type="button" :class="{ active: (selectedEdge.cableType || null) === 'fiber' }" @click="setEdgeCable('fiber')">光纤</button>
+            <button type="button" :class="{ active: (selectedEdge.cableType || null) === 'optical' }" @click="setEdgeCable('optical')">光缆</button>
+            <button type="button" :class="{ active: (selectedEdge.cableType || null) === null }" @click="setEdgeCable(null)">无</button>
+          </div>
+        </div>
+        <div v-if="activeModule === 'sequence'" class="edge-row">
+          <span class="edge-row-label">消息</span>
+          <div class="edge-seg">
+            <button type="button" :class="{ active: (selectedEdge.msgType || 'sync') === 'sync' }" @click="setEdgeMsgType('sync')">同步</button>
+            <button type="button" :class="{ active: (selectedEdge.msgType || 'sync') === 'async' }" @click="setEdgeMsgType('async')">异步</button>
+            <button type="button" :class="{ active: (selectedEdge.msgType || 'sync') === 'return' }" @click="setEdgeMsgType('return')">返回</button>
+            <button type="button" :class="{ active: (selectedEdge.msgType || 'sync') === 'self' }" :disabled="selectedEdge.source !== selectedEdge.target" :title="'仅同一参与者的消息可设自调用'" @click="setEdgeMsgType('self')">自调用</button>
+          </div>
+        </div>
+        <div class="edge-row">
+          <span class="edge-row-label">标签</span>
+          <input class="edge-label-input" :value="edgeLabelDraft" @input="edgeLabelDraft = $event.target.value" @keydown.enter.prevent="commitEdgeLabel" @keydown.esc.prevent="cancelEdgeLabel" @blur="commitEdgeLabel" @pointerdown.stop spellcheck="false" />
+        </div>
+        <div class="edge-row">
+          <span class="edge-row-label">颜色</span>
+          <div class="edge-swatches">
+            <button v-for="c in EDGE_COLORS" :key="c" type="button" class="edge-swatch" :class="{ active: (selectedEdge.color || '') === c }" :style="{ background: c }" @click="setEdgeColor(c)" />
+          </div>
+        </div>
+        <div class="edge-row">
+          <span class="edge-row-label">线宽</span>
+          <div class="edge-width">
+            <button type="button" @click="stepEdgeWidth(-1)">−</button>
+            <span class="edge-width-val">{{ selectedEdge.width || 2 }}</span>
+            <button type="button" @click="stepEdgeWidth(1)">＋</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -430,7 +494,7 @@ import { K, normalizeDoc, docFromCanvas, docToCanvas, edgeExtras } from '../util
 import { routeAllEdges } from '../utils/diagramRouting.js'
 import { isTopologyShape } from './shapeLibrary.js'
 import { createSession } from '../utils/canvasSession.js'
-import { scope, domain, normalizeMsgType, canvasMsgToDoc } from '../utils/diagramMeta.js'
+import { scope, domain, normalizeMsgType, canvasMsgToDoc, cable } from '../utils/diagramMeta.js'
 import {
   buildJSON,
   buildSVG,
@@ -548,6 +612,128 @@ const selectedNode = computed(() => {
   if (selected.value?.type !== 'node' || !model.value) return null
   return model.value.nodes.find((n) => n.id === selected.value.id) || null
 })
+
+const EDGE_COLORS = ['#475569', '#2563EB', '#F59E0B', '#16A34A', '#EF4444', '#7C3EDD']
+
+const selectedEdge = computed(() => {
+  const s = selected.value
+  if (!s || s.type !== 'edge' || !model.value) return null
+  return model.value.edges?.[s.index] || null
+})
+
+const edgePanelStyle = computed(() => {
+  const e = selectedEdge.value
+  if (!e) return {}
+  const p = labelPoint(e)
+  const x = tx.value + p.x * K * scale.value
+  const y = ty.value + p.y * K * scale.value
+  const maxW = wrapEl.value?.clientWidth || 800
+  const maxH = wrapEl.value?.clientHeight || 600
+  return {
+    left: Math.min(Math.max(x - 140, 8), maxW - 292) + 'px',
+    top: Math.min(Math.max(y - 60, 8), maxH - 260) + 'px',
+  }
+})
+
+const edgeLabelDraft = ref('')
+watch(selectedEdge, (e) => { edgeLabelDraft.value = e?.label || '' }, { immediate: true })
+
+function edgeHasTopology(edge) {
+  if (!edge) return false
+  if (edge.cableType) return true
+  const ids = [edge.source, edge.target]
+  return (model.value?.nodes || []).some((n) => ids.includes(n.id) && isTopologyShape(n.iconKey || n.type))
+}
+
+function markEdgeEdited(e, field) {
+  e._edited = e._edited || {}
+  e._edited[field] = true
+}
+
+function setEdgeStyle(style) {
+  const e = selectedEdge.value
+  if (!e) return
+  const cur = e.style || (e.dashed ? 'dashed' : 'solid')
+  if (cur === style) return
+  pushUndo()
+  e.style = style
+  e.dashed = style !== 'solid'
+  markEdgeEdited(e, 'style')
+  sync()
+}
+
+function setEdgeArrow(arrow) {
+  const e = selectedEdge.value
+  if (!e || (e.arrow || 'end') === arrow) return
+  pushUndo()
+  e.arrow = arrow
+  markEdgeEdited(e, 'arrow')
+  sync()
+}
+
+function setEdgeCable(key) {
+  const e = selectedEdge.value
+  if (!e || (e.cableType || null) === (key || null)) return
+  pushUndo()
+  e.cableType = key || null
+  if (key) {
+    const c = cable(key)
+    if (c) { e.color = c.color; e.width = c.width }
+  }
+  markEdgeEdited(e, 'cableType')
+  sync()
+}
+
+function setEdgeMsgType(msg) {
+  const e = selectedEdge.value
+  if (!e || e.msgType === msg) return
+  if (msg === 'self' && e.source !== e.target) return
+  pushUndo()
+  e.msgType = msg
+  markEdgeEdited(e, 'msgType')
+  if (msg === 'return') {
+    if (e.style !== 'dashed') { e.style = 'dashed'; e.dashed = true; markEdgeEdited(e, 'style') }
+  } else if (msg === 'sync' || msg === 'async') {
+    if (e.style !== 'solid') { e.style = 'solid'; e.dashed = false; markEdgeEdited(e, 'style') }
+  }
+  rerouteEdges()
+  sync()
+}
+
+function setEdgeColor(color) {
+  const e = selectedEdge.value
+  if (!e || (e.color || '') === color) return
+  pushUndo()
+  e.color = color
+  markEdgeEdited(e, 'color')
+  sync()
+}
+
+function stepEdgeWidth(delta) {
+  const e = selectedEdge.value
+  if (!e) return
+  const cur = Number(e.width) || 2
+  const next = Math.min(6, Math.max(1, cur + delta))
+  if (next === cur) return
+  pushUndo()
+  e.width = next
+  markEdgeEdited(e, 'width')
+  sync()
+}
+
+function commitEdgeLabel() {
+  const e = selectedEdge.value
+  if (!e) return
+  const v = edgeLabelDraft.value
+  if (v === (e.label || '')) return
+  pushUndo()
+  e.label = v
+  sync()
+}
+
+function cancelEdgeLabel() {
+  edgeLabelDraft.value = selectedEdge.value?.label || ''
+}
 
 function clamp(v, min, max) {
   return Math.min(max, Math.max(min, v))
@@ -1851,6 +2037,116 @@ onBeforeUnmount(() => {
 .node-menu button.danger:hover {
   background: rgba(220, 38, 38, 0.08);
   color: #DC2626;
+}
+
+.edge-panel {
+  position: absolute;
+  z-index: 30;
+  width: 280px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 0.6px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.edge-panel-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.edge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.edge-row-label {
+  flex: none;
+  width: 32px;
+  color: var(--ink-4);
+  font-size: 11px;
+}
+
+.edge-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.edge-seg button,
+.edge-width button {
+  padding: 2px 8px;
+  font-size: 11px;
+  background: transparent;
+  border: 0.6px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.edge-seg button:hover,
+.edge-width button:hover {
+  border-color: var(--tech-cyan);
+  color: var(--tech-cyan);
+}
+
+.edge-seg button.active {
+  border-color: var(--tech-cyan);
+  background: rgba(var(--tech-cyan-rgb), 0.08);
+  color: var(--tech-cyan);
+}
+
+.edge-seg button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.edge-label-input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 6px;
+  font-size: 11px;
+  color: inherit;
+  background: var(--bg-card);
+  border: 0.6px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.edge-swatches {
+  display: flex;
+  gap: 6px;
+}
+
+.edge-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.edge-swatch.active {
+  outline: 2px solid var(--tech-cyan);
+  outline-offset: 1px;
+}
+
+.edge-width {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.edge-width-val {
+  min-width: 18px;
+  text-align: center;
+  color: var(--ink-2);
 }
 
 .rename-input {
