@@ -453,7 +453,7 @@
         </div>
         <div class="edge-row">
           <span class="edge-row-label">标签</span>
-          <input class="edge-label-input" :value="edgeLabelDraft" @input="edgeLabelDraft = $event.target.value" @focus="onEdgeLabelFocus" @keydown.enter.prevent="commitEdgeLabel" @keydown.esc.prevent="cancelEdgeLabel" @blur="commitEdgeLabel" @pointerdown.stop spellcheck="false" />
+          <input class="edge-label-input" :value="edgeLabelDraft" @input="onEdgeLabelInput" @focus="onEdgeLabelFocus" @keydown.enter.prevent="commitEdgeLabel" @keydown.esc.prevent="cancelEdgeLabel" @blur="commitEdgeLabel" @pointerdown.stop spellcheck="false" />
         </div>
         <div class="edge-row">
           <span class="edge-row-label">颜色</span>
@@ -656,6 +656,16 @@ watch(selectedEdge, (e) => {
   }
   if (!edgeLabelEditing.value) edgeLabelDraft.value = e?.label || ''
 }, { immediate: true })
+
+function onEdgeLabelInput(e) {
+  edgeLabelDraft.value = e?.target?.value ?? ''
+  if (!edgeLabelEditing.value) {
+    const edge = selectedEdge.value
+    if (!edge) return
+    edgeLabelEdit = edge
+    edgeLabelEditing.value = true
+  }
+}
 
 function onEdgeLabelFocus() {
   const e = selectedEdge.value

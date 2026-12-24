@@ -35,3 +35,9 @@ test('边标签编辑捕获编辑对象：切换选择不误提交/不丢文本'
   assert.match(canvas, /edgeLabelEdit && e !== edgeLabelEdit/)
   assert.match(canvas, /function cancelEdgeLabel\(\)[\s\S]{0,200}edgeLabelEdit = null/)
 })
+
+test('边标签输入重新捕获编辑对象：Enter 后继续输入再切换也能提交', () => {
+  assert.match(canvas, /@input="onEdgeLabelInput"/)
+  assert.match(canvas, /function onEdgeLabelInput\(/)
+  assert.match(canvas, /function onEdgeLabelInput\([\s\S]{0,400}edgeLabelEditing\.value = true/)
+})
