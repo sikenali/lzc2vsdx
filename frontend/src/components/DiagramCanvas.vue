@@ -514,8 +514,9 @@ const props = defineProps({
   diagramType: { type: String, default: 'flowchart' },
   downloadable: { type: Boolean, default: false },
   title: { type: String, default: '' },
+  storedDoc: { type: Object, default: null },
 })
-const emit = defineEmits(['update:data', 'open-result'])
+const emit = defineEmits(['update:data', 'update:doc', 'open-result'])
 
 const MIN_SCALE = 0.15
 const MAX_SCALE = 5
@@ -1377,13 +1378,22 @@ function labelFont(node) {
   return node.fontSize != null ? Number(node.fontSize) / K : 0.18
 }
 
+function emitDocUpdate() {
+  if (!model.value) return
+  const doc = importedDoc.value || docFromCanvas(model.value, props.data || baseData.value, activeModule.value, props.title)
+  if (!doc) return
+  emit('update:doc', { doc, imported: !!importedDoc.value })
+}
+
 function sync() {
   if (!model.value) return
   if (importedDoc.value) {
     syncDocFromModel()
+    emitDocUpdate()
     return // 导入模式不写后端语义 data
   }
   emit('update:data', buildSemanticData())
+  emitDocUpdate()
 }
 
 // 导入模式下，把画布上的编辑同步回独立文档（保留 zones 与未知字段）。
@@ -1467,6 +1477,7 @@ function applyImportedDoc(doc, format) {
   rerouteEdges()
   nextTick(() => fitView())
   toast('success', `已导入 ${String(format || '').toUpperCase()} 文件：${doc.name}`)
+  emitDocUpdate()
 }
 
 function onImportFile(event) {
@@ -1652,6 +1663,7 @@ watch(
       tempLink.value = null
       if (activeModule.value === 'sequence') applySequenceMsgTypes()
       rerouteEdges()
+      emitDocUpdate()
       nextTick(() => fitView())
     } else {
       model.value = null
@@ -1670,7 +1682,29 @@ watch(
       applySequenceMsgTypes()
       rerouteEdges()
     }
+    if (model.value && !importedDoc.value) emitDocUpdate()
   },
+)
+
+watch(
+  () => props.storedDoc,
+  (s) => {
+    if (!s || !s.doc) return
+    const doc = normalizeDoc(s.doc, s.diagramType || props.diagramType || 'flowchart')
+    importedDoc.value = doc
+    model.value = docToCanvas(doc)
+    resetSession()
+    selected.value = null
+    editingId.value = null
+    linkMode.value = false
+    linkFrom.value = null
+    tempLink.value = null
+    exportMenuOpen.value = false
+    rerouteEdges()
+    nextTick(() => fitView())
+    emitDocUpdate()
+  },
+  { immediate: true },
 )
 
 function onDocClick(e) {
