@@ -226,6 +226,38 @@ def test_no_visio_download_is_409(client):
     assert resp.status_code == 409
 
 
+def test_api_accepts_lzcinit_stripped_prefix(client, monkeypatch):
+    """LPK 里 lzcinit 的 exec:// 反向代理会剥掉 /api/ 前缀再转发，接口仍应正常响应。"""
+    for name in ("OPENVS_LLM_BASE_URL", "OPENVS_LLM_API_KEY", "OPENVS_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.is_json and health.get_json()["status"] == "ok"
+    resp = client.post("/text/analyze", json={
+        "diagram_type": "flowchart",
+        "text": "用户登录流程：用户输入手机号和验证码，系统校验手机号是否注册、验证码是否正确，成功后签发 Token 并跳转首页。",
+    })
+    assert resp.status_code == 200
+    assert resp.is_json
+    body = resp.get_json()
+    assert body["title"] == "流程图"
+    assert body["stats"]["nodes"] >= 3
+
+
+def test_job_routes_accept_lzcinit_stripped_prefix(client):
+    """剥掉 /api/ 前缀后，任务创建/查询/取消等接口仍应走后端 JSON 而非静态 404/405。"""
+    parsed = parse_text("flowchart", "用户登录流程\n用户输入手机号。\n系统校验验证码。")
+    resp = client.post("/jobs", json={
+        "mode": "text", "diagram_type": "flowchart",
+        "data": parsed["data"], "title": parsed["title"], "stats": parsed["stats"],
+    })
+    assert resp.status_code == 202
+    job_id = resp.get_json()["id"]
+    got = client.get(f"/jobs/{job_id}")
+    assert got.status_code == 200 and got.is_json
+    assert got.get_json()["id"] == job_id
+
+
 def test_non_windows_job_downloads_vdx(client):
     """非 Windows 环境：完成的任务应生成可下载的 .vdx（Visio 2012 XML）。"""
     parsed = parse_text("sequence", "用户A向用户B发送消息。")

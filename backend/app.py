@@ -22,11 +22,30 @@ def create_app() -> Flask:
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
 
+    def api_route(rule: str, methods: list[str]):
+        """注册 API 路由并同时接受 /api 前缀与 lzcinit 剥前缀后的路径。
+
+        开发/桌面端经 Vite/Electron 调用 `/api/...`；LPK 里 lzcinit 的
+        exec:// 反向代理会剥掉 manifest 中的 `/api/` 前缀再转发，若后端
+        只注册 `/api/...`，剥前缀后的 POST 会命中静态兜底 GET 路由而报 405。
+        """
+        def decorator(view):
+            for prefix, suffix in (("/api", "api"), ("", "root")):
+                app.add_url_rule(
+                    f"{prefix}{rule}",
+                    endpoint=f"{view.__name__}__{suffix}",
+                    view_func=view,
+                    methods=methods,
+                )
+            return view
+
+        return decorator
+
     @app.errorhandler(413)
     def too_large(_):
         return jsonify({"error": "图片超过 10MB"}), 413
 
-    @app.get("/api/health")
+    @api_route("/health", ["GET"])
     def health():
         return jsonify({
             "status": "ok",
@@ -36,7 +55,7 @@ def create_app() -> Flask:
             "vision": bool(parser_module.vision_config()),
         })
 
-    @app.post("/api/text/analyze")
+    @api_route("/text/analyze", ["POST"])
     def analyze_text():
         body = request.get_json(silent=True) or {}
         diagram_type = body.get("diagram_type", "flowchart")
@@ -49,7 +68,7 @@ def create_app() -> Flask:
             return jsonify({"error": str(exc)}), 422
         return jsonify(result)
 
-    @app.post("/api/image/analyze")
+    @api_route("/image/analyze", ["POST"])
     def analyze_image():
         upload = request.files.get("image")
         if not upload or not upload.filename:
@@ -68,7 +87,7 @@ def create_app() -> Flask:
             return jsonify({"error": f"图片解析失败: {exc}"}), 502
         return jsonify(result)
 
-    @app.post("/api/jobs")
+    @api_route("/jobs", ["POST"])
     def create_job():
         body = request.get_json(silent=True) or {}
         mode = body.get("mode")
@@ -101,14 +120,14 @@ def create_app() -> Flask:
         job = manager.create(mode, diagram_type or "flowchart", data, title, stats)
         return jsonify(job.snapshot()), 202
 
-    @app.get("/api/jobs/<job_id>")
+    @api_route("/jobs/<job_id>", ["GET"])
     def get_job(job_id: str):
         job = manager.get(job_id)
         if not job:
             return jsonify({"error": "任务不存在"}), 404
         return jsonify(job.snapshot())
 
-    @app.get("/api/jobs/<job_id>/preview")
+    @api_route("/jobs/<job_id>/preview", ["GET"])
     def get_preview(job_id: str):
         job = manager.get(job_id)
         if not job:
@@ -117,7 +136,7 @@ def create_app() -> Flask:
             return jsonify({"error": "预览尚未生成"}), 409
         return jsonify(job.preview)
 
-    @app.get("/api/jobs/<job_id>/events")
+    @api_route("/jobs/<job_id>/events", ["GET"])
     def job_events(job_id: str):
         job = manager.get(job_id)
         if not job:
@@ -138,13 +157,13 @@ def create_app() -> Flask:
         return Response(stream_with_context(stream()), mimetype="text/event-stream",
                         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
-    @app.post("/api/jobs/<job_id>/cancel")
+    @api_route("/jobs/<job_id>/cancel", ["POST"])
     def cancel_job(job_id: str):
         if not manager.cancel(job_id):
             return jsonify({"error": "任务不存在"}), 404
         return jsonify(manager.get(job_id).snapshot())
 
-    @app.get("/api/jobs/<job_id>/download")
+    @api_route("/jobs/<job_id>/download", ["GET"])
     def download(job_id: str):
         job = manager.get(job_id)
         if not job:
@@ -156,7 +175,7 @@ def create_app() -> Flask:
         mimetype = "application/xml" if ext == ".vdx" else None
         return send_file(job.file_path, as_attachment=True, download_name=f"{safe}{ext}", mimetype=mimetype)
 
-    @app.post("/api/jobs/<job_id>/tweak")
+    @api_route("/jobs/<job_id>/tweak", ["POST"])
     def tweak(job_id: str):
         job = manager.get(job_id)
         if not job:
