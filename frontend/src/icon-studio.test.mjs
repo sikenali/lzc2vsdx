@@ -57,3 +57,9 @@ test('「图标绘制」标签接入 header/sidebar/router/宽布局', async () 
   assert.match(router, /path:\s*['"]\/icon['"]/)
   assert.match(app,    /'icon'/)          // isWide 含 icon
 })
+
+test('ImageView 上传区浅色主题（--bg-card，不再硬编码深色玻璃）', async () => {
+  const iv = await read('./views/ImageView.vue')
+  assert.match(iv, /\.upload-card\s*\{[\s\S]*background:\s*var\(--bg-card\)/)
+  assert.doesNotMatch(iv, /\.upload-card\s*\{[\s\S]{0,200}background:\s*rgba\(15,\s*25,\s*40/)
+})

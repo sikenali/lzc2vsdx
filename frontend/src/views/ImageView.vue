@@ -144,17 +144,17 @@ async function generate() {
   padding: 32px 28px; border-radius: var(--radius-md);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 20px; cursor: pointer;
-  background: rgba(15, 25, 40, 0.88);
+  background: var(--bg-card);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
   border: 0.6px solid var(--line);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--shadow-md);
   transition: border-color var(--t-fast) var(--ease-smooth),
               background var(--t-fast) var(--ease-smooth),
               box-shadow var(--t-fast) var(--ease-smooth);
 }
 
 [data-theme="dark"] .upload-card {
-  background: rgba(10, 15, 24, 0.92);
+  background: rgba(15, 22, 35, 0.88);
   border-color: rgba(var(--tech-cyan-rgb), 0.15);
 }
 
@@ -177,10 +177,10 @@ async function generate() {
 
 .upload-texts { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .upload-title {
-  font-size: 16px; font-weight: 600; color: #E8EEF5;
+  font-size: 16px; font-weight: 600; color: var(--ink);
   font-family: var(--font-display);
 }
-.upload-desc { font-size: 13px; color: rgba(232, 238, 245, 0.5); }
+.upload-desc { font-size: 13px; color: var(--ink-3); }
 
 .format-row { display: flex; gap: 10px; margin-top: 4px; }
 
