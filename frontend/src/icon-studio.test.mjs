@@ -63,3 +63,17 @@ test('ImageView 上传区浅色主题（--bg-card，不再硬编码深色玻璃�
   assert.match(iv, /\.upload-card\s*\{[\s\S]*background:\s*var\(--bg-card\)/)
   assert.doesNotMatch(iv, /\.upload-card\s*\{[\s\S]{0,200}background:\s*rgba\(15,\s*25,\s*40/)
 })
+
+test('ImageView 上传后文件名/大小跟随主题（--ink/--ink-3）', async () => {
+  const iv = await read('./views/ImageView.vue')
+  assert.match(iv, /\.file-name\s*\{[\s\S]*color:\s*var\(--ink\)/)
+  assert.match(iv, /\.file-size\s*\{[\s\S]*color:\s*var\(--ink-3\)/)
+  assert.doesNotMatch(iv, /#E8EEF5/)
+  assert.doesNotMatch(iv, /rgba\(232,\s*238,\s*245/)
+})
+
+test('IconStudioView iframe src 用根绝对路径（/icon/ 下不偏移）', async () => {
+  const v = await read('./views/IconStudioView.vue')
+  assert.match(v, /['"]\/icon-studio\/index\.html['"]/)        // 前导 / 绝对
+  assert.doesNotMatch(v, /['"]icon-studio\/index\.html['"]/)    // 无前导 / 的相对串不存在
+})

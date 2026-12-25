@@ -32,8 +32,9 @@ const CATEGORIES = [
 ]
 
 const frame = ref(null)
-// dev 由 Vite public/ 提供；生产/桌面同源静态资源用相对路径（F1）
-const iframeSrc = import.meta.env.DEV ? '/icon-studio/index.html' : 'icon-studio/index.html'
+// 三端（dev Vite public / 生产后端 / 桌面 http 根）都从 / 根提供，用根绝对路径；
+// 避免 /icon/（带尾斜杠）下相对解析成 /icon/icon-studio/…（F1）
+const iframeSrc = '/icon-studio/index.html'
 
 // 点分类 → 通知 iframe 内 TuoPu 切模块 +（有模板时）套模板；无模板仅切模块、不清空
 function switchCat(cat) {

@@ -219,12 +219,12 @@ async function generate() {
 
 .file-info { text-align: center; }
 .file-name {
-  font-size: 14px; font-weight: 500; color: #E8EEF5;
+  font-size: 14px; font-weight: 500; color: var(--ink);
   max-width: 700px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-family: var(--font-display);
 }
 .file-size {
-  margin-top: 4px; font-size: 12px; color: rgba(232, 238, 245, 0.5);
+  margin-top: 4px; font-size: 12px; color: var(--ink-3);
   font-family: var(--font-mono);
 }
 
