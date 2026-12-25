@@ -37,3 +37,11 @@ test('IconStudioView：iframe + 6 分类栏 + 泳道→flow-swimlane/时序架�
   assert.match(v, /'star'/)                        // 组成图→topology star
   assert.match(v, /'mesh'/)                        // 关系图→topology mesh
 })
+
+test('TuoPu app.js 响应 c2vsdx:switch（先切模块，再按需套模板）', async () => {
+  const app = await readFile(new URL('../public/icon-studio/js/app.js', import.meta.url), 'utf8')
+  assert.match(app, /c2vsdx:switch/)
+  assert.match(app, /switchModule\(/)
+  assert.match(app, /applyTemplate\(/)
+  assert.match(app, /\.template\b/)   // F3/F2：仅 message 带 template 才 applyTemplate
+})

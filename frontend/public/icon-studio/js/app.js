@@ -3258,6 +3258,14 @@
     try { m = new URLSearchParams(location.search).get('module') || ''; } catch (e) {}
     m = m || location.hash.replace('#', '');
     if (MODULES[m]) switchModule(m);
+    // C2VSDX「图标绘制」标签联动：主壳底部 6 分类 postMessage 进来 → 切 TuoPu 模块 + 按需套模板。
+    // 无 template 时仅切模块（保留该模块已有画布/示例），不清空。
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (!d || d.type !== 'c2vsdx:switch') return;
+      if (MODULE_KEYS.indexOf(d.module) >= 0) switchModule(d.module);
+      if (d.template) applyTemplate(d.template);
+    });
     checkElevation();
   }
 
