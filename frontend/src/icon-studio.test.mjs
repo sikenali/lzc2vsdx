@@ -77,3 +77,26 @@ test('IconStudioView iframe src 用根绝对路径（/icon/ 下不偏移）', as
   assert.match(v, /['"]\/icon-studio\/index\.html['"]/)        // 前导 / 绝对
   assert.doesNotMatch(v, /['"]icon-studio\/index\.html['"]/)    // 无前导 / 的相对串不存在
 })
+
+test('图标绘制：6 分类栏移到顶部居中，iframe 顶栏去掉品牌/模块标签/帮助', async () => {
+  const v = await read('./views/IconStudioView.vue')
+  const html = await readFile(new URL('../public/icon-studio/index.html', import.meta.url), 'utf8')
+  const app = await readFile(new URL('../public/icon-studio/js/app.js', import.meta.url), 'utf8')
+  // 分类栏在 iframe 之前（顶部），且居中、下边框
+  assert.ok(v.indexOf('studio-cat-bar') < v.indexOf('studio-frame'), '分类栏应在 iframe 上方')
+  assert.match(v, /\.studio-cat-bar\s*\{[\s\S]*justify-content:\s*center/)
+  assert.match(v, /\.studio-cat-bar\s*\{[\s\S]*border-bottom/)
+  assert.doesNotMatch(v, /\.studio-cat-bar\s*\{[\s\S]*border-top/)
+  // TuoPu 顶栏不再显示品牌标题与 5 个模块标签，也不显示帮助按钮/弹窗
+  assert.doesNotMatch(html, /class="brand"/)
+  assert.doesNotMatch(html, /可视化绘图工作台/)
+  assert.doesNotMatch(html, /class="module-tabs"/)
+  assert.doesNotMatch(html, /id="btnHelp"/)
+  assert.doesNotMatch(html, /id="helpModal"/)
+  // 新建/保存/导出/导入仍保留
+  for (const id of ['btnNew', 'btnSave', 'btnExport', 'btnImport']) {
+    assert.match(html, new RegExp(`id="${id}"`), `缺少 ${id}`)
+  }
+  // app.js 不再绑定已删除的帮助按钮（避免 null.addEventListener）
+  assert.doesNotMatch(app, /btnHelp|helpModal/)
+})

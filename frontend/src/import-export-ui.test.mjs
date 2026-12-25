@@ -17,10 +17,13 @@ test('DiagramCanvas 接入导入/导出且保留 VSDX', async () => {
   assert.match(canvas, /导出 Visio 文件/)
 })
 
-test('TextView 传 title 给画布；main.js 有扩展名过滤器映射', async () => {
+test('文本页不再挂画布（画布组件保留导入导出）；main.js 有扩展名过滤器映射', async () => {
   const tv = await read('./views/TextView.vue')
+  const canvas = await read('./components/DiagramCanvas.vue')
   const main = await read('../../electron/main.js')
-  assert.match(tv, /title/)
+  assert.doesNotMatch(tv, /DiagramCanvas|middle-column/)
+  assert.match(canvas, /导入/)
+  assert.match(canvas, /导出 Visio 文件/)
   for (const ext of ['vsdx', 'png', 'svg', 'json', 'drawio', 'graphml', 'vdx']) {
     assert.match(main, new RegExp(ext), `缺少过滤器 ${ext}`)
   }

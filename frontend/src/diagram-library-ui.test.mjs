@@ -14,32 +14,23 @@ function hasAll(src, list, label) {
   for (const s of list) assert.ok(src.includes(s), label + ' 缺少 ' + s)
 }
 
-test('TextView 接线与文案', () => {
-  hasAll(tv, [
-    'DiagramLibraryModal',
-    '我的图纸',
-    'ri-folder-2-line',
-    ':stored-doc="storedDoc"',
-    '@update:doc="onDocUpdate"',
-    'loadAutosave(',
-    'saveAutosave(',
-    'onBeforeUnmount',
-    'flushAutosave',
-    'opts.silent',
-    '已恢复上次编辑的图纸',
-    'function applyStoredDoc',
-  ], 'TextView')
-  assert.match(tv, /setTimeout\([\s\S]{0,300}500/)
+test('TextView 只保留分类与 AI 对话框，不再挂图纸库/画布', () => {
+  assert.doesNotMatch(tv, /DiagramLibraryModal/)
+  assert.doesNotMatch(tv, /DiagramCanvas/)
+  assert.doesNotMatch(tv, /我的图纸|ri-folder-2-line/)
+  assert.doesNotMatch(tv, /storedDoc|diagramData|loadAutosave|saveAutosave/)
+  assert.match(tv, /<TypeCard/)
+  assert.match(tv, /<AIChatPanel/)
+  assert.match(tv, /class="left-column"/)
+  assert.match(tv, /class="right-column"/)
 })
 
-test('TextView 恢复顺序与生成首行清理', () => {
-  assert.match(tv, /function applyStoredDoc[\s\S]{0,500}preview\.value = null[\s\S]{0,500}storedDoc\.value =/)
-  assert.ok(tv.includes('diagramData.value = null'))
-  assert.ok(tv.includes('jobId.value = null'))
-  assert.ok(tv.includes('downloadable.value = false'))
-  assert.match(tv, /function onGenerated\([^)]*\)\s*\{\s*storedDoc\.value = null/)
-  assert.match(tv, /onMounted[\s\S]{0,400}loadAutosave\(\)/)
-  assert.match(tv, /onMounted[\s\S]{0,800}applyStoredDoc\(/)
+test('TextView 生成后跳转结果页，保留上次分类选择', () => {
+  assert.match(tv, /import\s*\{[^}]*useRouter[^}]*\}\s*from\s*['"]vue-router['"]/)
+  assert.match(tv, /router\.push\(`\/result\/\$\{payload\.jobId\}`\)/)
+  assert.match(tv, /function onGenerated\([^)]*\)/)
+  assert.match(tv, /loadLastInput\(\)/)
+  assert.match(tv, /selected\.value\s*=\s*last\.diagram_type/)
 })
 
 test('图纸库弹窗结构、动作与无原生 confirm/prompt', () => {
@@ -64,12 +55,11 @@ test('图纸库弹窗结构、动作与无原生 confirm/prompt', () => {
   assert.equal(/\bprompt\s*\(/.test(modal), false)
 })
 
-test('导入文档元数据同步：非 storedDoc 载入时更新标题与类型', () => {
-  assert.match(tv, /const TYPE_KEYS = types\.map/)
-  assert.match(tv, /function onDocUpdate\([^)]*\)[\s\S]{0,1200}payload\.imported/)
-  assert.match(tv, /storedDoc\.value && storedDoc\.value\.doc === payload\.doc/)
-  assert.match(tv, /TYPE_KEYS\.includes\(/)
-  assert.match(tv, /generatedTitle\.value = payload\.doc\.name/)
+test('图纸库弹窗保留：可载入文档并回调 open/update:modelValue', () => {
+  assert.ok(modal.includes('function openItem'))
+  assert.ok(modal.includes('normalizeDoc('))
+  assert.ok(modal.includes('listDocs('))
+  assert.ok(modal.includes('@click="openItem(it)"'))
 })
 
 test('图纸库改名用组件 ref 定位输入框（非全局 querySelector）', () => {

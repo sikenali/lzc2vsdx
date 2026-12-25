@@ -2846,9 +2846,7 @@
       if (e.target.files && e.target.files[0]) importFile(e.target.files[0]);
       e.target.value = '';
     });
-    $('btnHelp').addEventListener('click', function () { $('helpModal').style.display = 'flex'; });
-    $('helpModalClose').addEventListener('click', function () { $('helpModal').style.display = 'none'; });
-    $('helpModal').addEventListener('click', function (e) { if (e.target === $('helpModal')) $('helpModal').style.display = 'none'; });
+    // 帮助按钮/弹窗已从顶栏移除，避免绑定不存在的节点
     $('docName').addEventListener('click', openDocModal);
     $('docModalClose').addEventListener('click', function () { $('docModal').style.display = 'none'; });
     $('docModal').addEventListener('click', function (e) { if (e.target === $('docModal')) $('docModal').style.display = 'none'; });

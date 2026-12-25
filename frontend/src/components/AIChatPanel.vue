@@ -28,7 +28,7 @@
     <div ref="listEl" class="ai-chat-messages">
       <div v-if="!messages.length" class="ai-chat-empty">
         <i class="ri-chat-3-line"></i>
-        <p>描述你想生成的{{ typeLabel }}，点击上方示例或直接输入，发送后会在中间画布内联渲染。</p>
+        <p>描述你想生成的{{ typeLabel }}，点击上方示例或直接输入，发送后会在结果页展示。</p>
       </div>
 
       <template v-for="msg in messages" :key="msg.id">
@@ -265,7 +265,7 @@ function handleJob(token, job) {
     saveSession(job.id, { ...job, diagram_type: current.type, data })
     messages.value = reduceMessage(messages.value, current.assistantId, {
       status: 'done',
-      content: `已生成「${title}」：${stats.nodes} 个节点 · ${stats.edges} 条连线。\n可在中间画布拖拽、改名、增删节点与连线。`,
+      content: `已生成「${title}」：${stats.nodes} 个节点 · ${stats.edges} 条连线。\n正在打开结果页，可查看预览并导出 Visio 文件。`,
     })
     emit('generated', {
       preview: job.preview,

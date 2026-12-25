@@ -3,50 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Topology Studio · 五合一可视化绘图工作台</title>
+  <title>懒猫微锶 · 图标绘制</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
 <header class="app-header">
-  <div class="brand">
-    <div class="brand-mark">
-      <svg viewBox="0 0 32 32" width="26" height="26">
-        <circle cx="16" cy="6" r="3.2" fill="#fff"/>
-        <circle cx="6" cy="25" r="3.2" fill="#fff"/>
-        <circle cx="26" cy="25" r="3.2" fill="#fff"/>
-        <path d="M14.5 8.6 L7.6 22 M17.5 8.6 L24.4 22 M9.2 25 H22.8" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-      </svg>
-    </div>
-    <div class="brand-text">
-      <div class="brand-title">可视化绘图工作台</div>
-      <div class="brand-sub">Topology Studio · 5 in 1</div>
-    </div>
-  </div>
-
-  <nav class="module-tabs" aria-label="模块切换">
-    <button class="module-tab active" data-module="topology">
-      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M12 3v4m0 10v4M5 12H3m18 0h-2M6.3 6.3 4.9 4.9m14.2 14.2-1.4-1.4M17.7 6.3l1.4-1.4M4.9 19.1l1.4-1.4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><rect x="9" y="9" width="6" height="6" rx="1.5" fill="currentColor"/></svg>
-      拓扑图绘图
-    </button>
-    <button class="module-tab" data-module="flow">
-      <svg viewBox="0 0 24 24" width="17" height="17"><rect x="2.5" y="8" width="6" height="6" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="15.5" y="8" width="6" height="6" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 11h7" stroke="currentColor" stroke-width="1.8"/><path d="m13 8.5 2.5 2.5L13 13.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      业务流程图
-    </button>
-    <button class="module-tab" data-module="arch">
-      <svg viewBox="0 0 24 24" width="17" height="17"><path d="m12 3 9 5-9 5-9-5 9-5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m3 12 9 5 9-5M3 16.5l9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      架构图
-    </button>
-    <button class="module-tab" data-module="sequence">
-      <svg viewBox="0 0 24 24" width="17" height="17"><path d="M5 3v18M12 3v18M19 3v18" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.5 2.5"/><rect x="2" y="3" width="6" height="4" rx="1" fill="currentColor" opacity=".85"/><rect x="9" y="3" width="6" height="4" rx="1" fill="currentColor" opacity=".85"/><rect x="16" y="3" width="6" height="4" rx="1" fill="currentColor" opacity=".85"/><path d="M5 11h7m0 0-2.5-2M12 11l-2.5 2M12 17H5m0 0 2.5-2M5 17l2.5 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      时序图
-    </button>
-    <button class="module-tab" data-module="mind">
-      <svg viewBox="0 0 24 24" width="17" height="17"><rect x="2" y="9" width="7" height="6" rx="3" fill="currentColor"/><rect x="15" y="2" width="7" height="5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="9" width="7" height="5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="15" y="16" width="7" height="5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 12h3c2 0 1-6 3-7M12 12h3c2 0 1 6 3 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-      思维导图
-    </button>
-  </nav>
-
   <div class="header-actions">
     <button class="btn btn-ghost" id="btnNew" title="新建画布">
       <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>新建
@@ -70,9 +32,6 @@
     </div>
     <button class="btn btn-ghost" id="btnImport" title="导入图纸：JSON 备份 / SVG / Draw.io / GraphML / Visio VDX">
       <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 15V3m0 0 4 4m-4-4L8 7M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>导入
-    </button>
-    <button class="btn btn-primary" id="btnHelp" title="使用帮助">
-      <svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 9a2.6 2.6 0 1 1 4.2 2c-.9.7-1.7 1.2-1.7 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17" r="1" fill="currentColor"/></svg>帮助
     </button>
   </div>
 </header>
@@ -445,36 +404,6 @@
     <div class="modal-foot">
       <button class="btn btn-ghost" id="promptCancel">取消</button>
       <button class="btn btn-primary" id="promptYes">确定</button>
-    </div>
-  </div>
-</div>
-
-<!-- 帮助弹窗 -->
-<div class="modal-mask" id="helpModal" style="display:none">
-  <div class="modal modal-wide">
-    <div class="modal-head">
-      <span>使用帮助</span>
-      <button class="modal-close" id="helpModalClose">&times;</button>
-    </div>
-    <div class="modal-body help-body">
-      <div class="help-grid">
-        <div class="help-card"><h4>① 添加形状</h4><p>从左侧形状库<strong>拖拽</strong>到画布，或<strong>单击</strong>形状快速添加到画布中央。顶部可切换<strong>拓扑图 / 业务流程图 / 架构图 / 时序图 / 思维导图</strong>五大模块，图纸内容相互独立。</p></div>
-        <div class="help-card"><h4>② 移动与连线</h4><p>拖动形状本身可移动位置。鼠标悬停形状时会出现 <b>4 个连接点</b>，从连接点按住拖到另一个形状即可创建连线。</p></div>
-        <div class="help-card"><h4>③ 样式修饰</h4><p>选中形状或连线后，在右侧属性面板调整<strong>颜色、粗细、线型、文字</strong>，实现层次区分。架构图与时序图还可设置箭头方向。</p></div>
-        <div class="help-card"><h4>④ 快捷键</h4><p><kbd>Delete</kbd> 删除 · <kbd>Ctrl+Z</kbd> 撤销 · <kbd>Ctrl+Y</kbd> 重做 · <kbd>Ctrl+D</kbd> 复制 · <kbd>Ctrl</kbd>+滚轮 缩放 · 双击形状编辑文字。</p></div>
-        <div class="help-card"><h4>⑤ 保存与分享</h4><p>点击「保存」存入浏览器本地，点击图纸名可打开「我的图纸」管理多个方案；「导出」支持图片与多种可编辑拓扑文件格式；「导入」支持 <strong>JSON / SVG / Draw.io / GraphML / Visio VDX</strong>（图片除外），导出后再导入可无损继续编辑。</p></div>
-        <div class="help-card"><h4>⑥ 画布操作</h4><p>按住 <kbd>空格</kbd> 拖动画布，或按住<strong>鼠标中键</strong>拖动平移；工具栏可缩放、适应画布、切换网格。</p></div>
-        <div class="help-card"><h4>⑦ 线缆与避障线</h4><p>拓扑图中选中连线，可在<strong>线缆类型</strong>一键切换网线（蓝 2px）、光纤（橙 3px）、光缆（绿 4px），也可自定义颜色与粗细。线条交叉时自动用<strong>半圆形绕线</strong>跨越，工具栏的避障按钮可全局开关。</p></div>
-        <div class="help-card"><h4>⑧ 建网与拓扑模板</h4><p>左侧「拓扑结构模板」可一键生成<strong>星型 / 总线型 / 环形 / 树形 / 网状型</strong>以及公网+专网+WiFi 混合组网。工具栏的区域按钮可添加<strong>局域网 / 城域网 / 广域网</strong>框，选中节点或连线后在「网络归属」中标记公网、专网或 WiFi。</p></div>
-        <div class="help-card"><h4>⑨ 多格式导出</h4><p>点击「导出」可选择 <strong>PNG 图片、SVG 矢量图</strong>，或 <strong>Draw.io (.drawio)、GraphML (.graphml)、Visio VDX (.vdx)</strong> 可编辑拓扑文件，以及可再次导入本工具的 JSON 备份。<br>以上除 PNG 图片外，全部格式都可直接「导入」回本工具继续编辑。</p></div>
-        <div class="help-card"><h4>⑩ 架构图</h4><p>用「分层」工具在画布绘制<strong>接入层 / 服务层 / 数据层</strong>等分层带，拖入网关、微服务、消息队列、缓存、数据库等组件，连接后可标注 HTTP、SQL、MQ 等调用说明。选中组件可在右侧指定所属分层。</p></div>
-        <div class="help-card"><h4>⑪ 时序图</h4><p>拖入用户、边界、服务、数据库等参与者，从参与者边缘的连接点拖出即可<strong>创建消息</strong>。选中消息可切换<strong>调用 / 返回 / 自调用</strong>样式，并可直接上下拖动箭头调整发生顺序。</p></div>
-        <div class="help-card"><h4>⑫ 思维导图</h4><p>从中心主题开始，选中主题后点击工具栏「+ 子主题」或右侧「添加子主题」即可创建下一级。分支自动配色与布局；可拖动主题自由调整，点击「自动整理」一键重新排版。支持删除主题时自动清理子主题。</p></div>
-        <div class="help-card"><h4>⑬ 流程图模板与默认加载</h4><p>切换到「业务流程图」后，左侧形状库上方提供<strong>顺序流程 / 审批流程 / 循环处理 / 跨部门协作 / 异常处理 / 并行任务</strong>六套模板，生成后全部可自由编辑。点击模板右上角 <strong>☆</strong> 设为默认，之后<strong>新建图纸或首次打开</strong>会自动加载该模板；再点一次 ★ 取消默认。</p></div>
-        <div class="help-card"><h4>⑭ 一键清空画布</h4><p>工具栏<strong>红色清空按钮</strong>可一键清除当前模块画布上的全部图形、连线与区域（不影响其他模块）。点击后会弹出<strong>二次确认窗口</strong>，确认后才执行；误操作可用 <kbd>Ctrl+Z</kbd> 撤销恢复。</p></div>
-        <div class="help-card"><h4>⑮ 逼真设备图标库</h4><p>拓扑图提供 <strong>48 款写实设备图标</strong>：核心 / 接入 / 三层 / PoE / 工业交换机、防火墙、入侵防御、负载均衡、无线控制器、光猫 ONU、OLT、吸顶与室外 AP、服务器、机柜、NAS / SAN、UPS、配线架、会议大屏、门禁、摄像头、5G 基站、卫星、无人机等。图标带金属渐变、指示灯与端口细节，颜色仍可在右侧「外观」中调整；左侧<strong>搜索框</strong>可按名称快速定位设备。</p></div>
-        <div class="help-card"><h4>⑯ 图标名称编辑（就地编辑）</h4><p>双击图标或单击名称文字后，<strong>编辑框直接出现在名称位置</strong>（所见即所得，借鉴 Figma / draw.io）：<kbd>Enter</kbd> 确认、<kbd>Esc</kbd> 取消、点击其他位置自动保存并可接着编辑下一个图标。入口有五个：单击名称文字（时序图底部参与者名同样可点）、双击图标本体、右键图标 → 重命名、选中后按 <kbd>F2</kbd> 或点左上角铅笔、右侧「图标名称」输入框。工具栏<strong>「预览」按钮</strong>可锁定画布进入预览模式（仅查看、平移与缩放，<kbd>Esc</kbd> 退出），适合汇报演示与审阅。改错可用 <kbd>Ctrl+Z</kbd> 撤销；若以管理员身份运行时打不出字，请直接双击启动本程序。</p></div>
-      </div>
     </div>
   </div>
 </div>

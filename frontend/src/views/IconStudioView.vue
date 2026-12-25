@@ -1,8 +1,5 @@
 <template>
   <div class="icon-studio-page">
-    <div class="studio-frame">
-      <iframe ref="frame" :src="iframeSrc" class="studio-iframe" title="图标绘制工作台" />
-    </div>
     <nav class="studio-cat-bar" aria-label="图表分类">
       <button
         v-for="cat in CATEGORIES"
@@ -15,6 +12,9 @@
         <i :class="cat.icon" aria-hidden="true"></i>
       </button>
     </nav>
+    <div class="studio-frame">
+      <iframe ref="frame" :src="iframeSrc" class="studio-iframe" title="图标绘制工作台" />
+    </div>
   </div>
 </template>
 
@@ -64,7 +64,7 @@ function switchCat(cat) {
   display: flex; align-items: center; justify-content: center; gap: 18px;
   padding: 10px;
   background: var(--bg-card);
-  border-top: 0.6px solid var(--line);
+  border-bottom: 0.6px solid var(--line);
 }
 .cat-btn {
   width: 44px; height: 44px;

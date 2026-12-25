@@ -76,7 +76,7 @@ test('拓扑 48 设备保持 TuoPu 分类分组', () => {
   assert.ok(SHAPE_LIBRARY.topology.every((it) => it.svg.includes('<linearGradient')))
 })
 
-test('图标库 UI 已接入文本页，且不接后端/不参与 VSDX 导出', async () => {
+test('图标库组件保留供 AI 调用，文本页不再显示入口', async () => {
   const modal = await readFile(new URL('./components/ShapeLibraryModal.vue', import.meta.url), 'utf8')
   const card = await readFile(new URL('./components/ShapeCard.vue', import.meta.url), 'utf8')
   const tv = await readFile(new URL('./views/TextView.vue', import.meta.url), 'utf8')
@@ -88,8 +88,7 @@ test('图标库 UI 已接入文本页，且不接后端/不参与 VSDX 导出', 
   // 对齐 1.md §4.8：卡片使用 IntersectionObserver 懒绘制
   assert.match(card, /IntersectionObserver/)
   assert.match(card, /rootMargin/)
-  assert.match(tv, /ShapeLibraryModal/)
-  assert.match(tv, /shape-library-entry/)
+  assert.doesNotMatch(tv, /ShapeLibraryModal|shape-library-entry|形状图标库/)
 })
 
 test('isTopologyShape 拓扑设备 key 命中，非拓扑不命中', () => {
