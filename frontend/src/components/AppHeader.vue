@@ -53,6 +53,7 @@ const emit = defineEmits(['open-settings'])
 const TABS = [
   { key: 'text',  label: '文本生成', path: '/',      icon: 'ri-file-text-line', colorName: 'gold' },
   { key: 'image', label: '图片生成', path: '/image', icon: 'ri-image-line',     colorName: 'blue' },
+  { key: 'icon',  label: '图标绘制', path: '/icon',  icon: 'ri-shape-2-line',   colorName: 'coral' },
 ]
 
 const active    = computed(() => route.meta.tab || 'text')
@@ -165,8 +166,10 @@ function settings() { emit('open-settings') }
 /* 品牌色图标（token，深色主题随 --brand-* 变化） */
 .nav-item.color-gold .nav-icon { color: var(--brand-gold); }
 .nav-item.color-blue .nav-icon { color: var(--brand-blue); }
+.nav-item.color-coral .nav-icon { color: var(--brand-red); }
 .nav-item.active.color-gold .nav-icon { color: var(--tech-cyan); }
 .nav-item.active.color-blue .nav-icon { color: var(--tech-cyan); }
+.nav-item.active.color-coral .nav-icon { color: var(--tech-cyan); }
 
 /* ── §2.3.4 右侧圆形按钮 36×36px ─────────────────────────── */
 .header-actions {

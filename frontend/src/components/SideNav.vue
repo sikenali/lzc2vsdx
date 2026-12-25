@@ -38,6 +38,7 @@ const version = pkg.version
 const NAV = [
   { key: 'text',  label: '文本生成', path: '/',      icon: 'ri-file-text-line' },
   { key: 'image', label: '图片生成', path: '/image', icon: 'ri-image-line' },
+  { key: 'icon',  label: '图标绘制', path: '/icon',  icon: 'ri-shape-2-line' },
 ]
 
 function go(path) { router.push(path) }
@@ -90,6 +91,7 @@ function go(path) { router.push(path) }
 .sidenav-icon { font-size: 19px; line-height: 1; flex-shrink: 0; }
 .sidenav-btn .ri-file-text-line { color: var(--brand-gold); }
 .sidenav-btn .ri-image-line     { color: var(--brand-blue); }
+.sidenav-btn .ri-shape-2-line   { color: var(--brand-red); }
 .sidenav-btn.active .sidenav-icon { color: var(--tech-cyan); }
 
 .sidenav-label {

@@ -45,3 +45,15 @@ test('TuoPu app.js 响应 c2vsdx:switch（先切模块，再按需套模板）',
   assert.match(app, /applyTemplate\(/)
   assert.match(app, /\.template\b/)   // F3/F2：仅 message 带 template 才 applyTemplate
 })
+
+test('「图标绘制」标签接入 header/sidebar/router/宽布局', async () => {
+  const header = await read('./components/AppHeader.vue')
+  const nav    = await read('./components/SideNav.vue')
+  const router = await read('./router.js')
+  const app    = await read('./App.vue')
+  assert.match(header, /图标绘制/)
+  assert.match(nav,    /图标绘制/)
+  assert.match(router, /IconStudioView/)
+  assert.match(router, /path:\s*['"]\/icon['"]/)
+  assert.match(app,    /'icon'/)          // isWide 含 icon
+})
