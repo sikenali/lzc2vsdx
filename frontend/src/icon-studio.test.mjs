@@ -89,16 +89,21 @@ test('图标绘制：主工具导航回顶栏 + 分类栏居中并入 AppHeader�
   const app = await readFile(new URL('../public/icon-studio/js/app.js', import.meta.url), 'utf8')
   // 分类栏已从视图移到全局 AppHeader（与 header 同一行），视图中不再有分类栏
   assert.doesNotMatch(v, /studio-cat-bar/, '分类栏应移出 IconStudioView')
-  // 主工具导航（图标+文字）回顶栏
+  // 主工具导航（图标+文字）回顶栏；图标绘制页隐藏主导航（v-if="!isIcon"）
   assert.match(header, /nav-center/)
   assert.match(header, /nav-item/)
   assert.match(header, /nav-label/)
+  assert.match(header, /v-if="!isIcon"/)            // 图标绘制页不显示主导航
   assert.match(header, /icon.*图标绘制.*shape-2-line|图标绘制/)
-  // 分类栏在 header 中，居中；仅图标绘制页显示
+  // 分类栏在 header 中，居中；仅图标绘制页显示；图标下方显示文字
   assert.match(header, /studio-cat-bar/)
   assert.match(header, /\.studio-cat-bar\s*\{[\s\S]*justify-content:\s*center/)
+  assert.match(header, /cat-label/)                 // 分类图标下方文字
   assert.match(header, /route\.name === 'icon'/)    // 仅图标绘制页显示
   assert.match(header, /useIconStudio/)             // 经共享 store 联动
+  // 图标绘制页 header 副标题改为「手动生成 Visio 图」
+  const router = await read('./router.js')
+  assert.match(router, /icon.*手动生成 Visio 图/)
   // 底部中间不再显示主工具导航（footer 移除 footer-nav）
   assert.doesNotMatch(footer, /footer-nav/)
   assert.doesNotMatch(footer, /图标绘制/)

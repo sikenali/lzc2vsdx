@@ -9,9 +9,9 @@
 
     <span class="header-title">{{ subtitle }}</span>
 
-    <!-- 主工具导航（图标+文字）回顶栏；图标绘制页再并入 6 分类栏，同一居中区 -->
+    <!-- 主工具导航（图标+文字）回顶栏；图标绘制页隐藏主导航，仅显示 6 分类栏（图标+下方文字） -->
     <div class="header-center">
-      <nav class="nav-center" role="navigation" aria-label="主工具导航">
+      <nav v-if="!isIcon" class="nav-center" role="navigation" aria-label="主工具导航">
         <button
           v-for="tab in TABS"
           :key="tab.key"
@@ -25,7 +25,7 @@
         </button>
       </nav>
 
-      <!-- 图标绘制页：6 分类并入 header 同一行（居中） -->
+      <!-- 图标绘制页：6 分类并入 header 同一行（居中），图标下方显示文字 -->
       <nav v-if="isIcon" class="studio-cat-bar" role="navigation" aria-label="图表分类">
         <button
           v-for="cat in categories"
@@ -39,6 +39,7 @@
           @click="setActive(cat.key)"
         >
           <i :class="cat.icon" aria-hidden="true"></i>
+          <span class="cat-label">{{ cat.label }}</span>
         </button>
       </nav>
     </div>
@@ -198,20 +199,26 @@ function settings() { emit('open-settings') }
 .nav-item.active.color-blue .nav-icon { color: var(--tech-cyan); }
 .nav-item.active.color-coral .nav-icon { color: var(--tech-cyan); }
 
-/* ── 图标绘制分类栏（并入 header 同一行，居中） ──────────── */
+/* ── 图标绘制分类栏（并入 header 同一行，居中；图标下方显示文字） ── */
 .studio-cat-bar {
-  display: flex; align-items: center; justify-content: center; gap: 6px;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
 }
 .cat-btn {
-  width: 38px; height: 38px; flex: none;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; padding: 3px 9px; min-width: 52px;
   border-radius: var(--radius-sm);
-  display: inline-flex; align-items: center; justify-content: center;
   background: transparent; border: none; cursor: pointer;
-  color: var(--ink-3); font-size: 18px;
+  color: var(--ink-3);
   transition: background var(--t-fast) var(--ease-smooth),
     color var(--t-fast) var(--ease-smooth),
     transform var(--t-fast) var(--ease-spring),
     box-shadow var(--t-fast) var(--ease-smooth);
+}
+.cat-btn i { font-size: 17px; line-height: 1; }
+.cat-label {
+  font-size: 10px; font-weight: 500; line-height: 1.2;
+  white-space: nowrap; letter-spacing: 0.1px;
+  font-family: var(--font-display);
 }
 /* hover 与主工具导航统一（强调色微底 + 上浮） */
 .cat-btn:hover {
