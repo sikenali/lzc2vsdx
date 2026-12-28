@@ -1,7 +1,7 @@
 /* =====================================================================
    tokens.css — DESIGN-1 Nebula（星云科技风）令牌
    ---------------------------------------------------------------------
-   §1  电光青 #00D4AA 主强调 / 霓虹珊瑚 / 赛博金 / 琉璃蓝
+   §1  琉璃蓝 #4A9EFF 默认主强调 / 电光青 / 赛博金 / 玉绿 / 霓虹珊瑚
    §1  圆角体系：xs=4 / sm=8 / md=12 / lg=16 / xl=20 / full=9999
    §1.4 glow 阴影 + 常规阴影
    §11.2 snap=80ms / fast=120ms / base=180ms / slow=280ms
@@ -9,21 +9,21 @@
 
 :root {
   /* ── §7 Light（Parchment 兼容层 + 科技点缀）────────────────── */
-  --tech-cyan:      #00D4AA;
-  --tech-cyan-rgb:  0, 212, 170;   /* 随强调色变化，用于 rgba() 色调/光晕 */
+  --tech-cyan:      #4A9EFF;   /* 默认强调：琉璃蓝 */
+  --tech-cyan-rgb:  74, 158, 255;   /* 随强调色变化，用于 rgba() 色调/光晕 */
   --tech-blue:      #4A9EFF;
   --tech-coral:     #FF4D6D;
   --tech-gold:      #FFB347;
 
   --color-primary:       var(--tech-cyan);
-  --color-primary-deep:  #0A6B5A;
-  --color-primary-soft:  #E8FFF8;
+  --color-primary-deep:  #2D7FD9;
+  --color-primary-soft:  #EBF4FF;
   --color-on-primary:    #0A1628;
 
   --primary:      var(--tech-cyan);
-  --primary-soft: #E8FFF8;
-  --primary-deep: #0A6B5A;
-  --btn-shadow:   rgba(0, 212, 170, 0.28);
+  --primary-soft: #EBF4FF;
+  --primary-deep: #2D7FD9;
+  --btn-shadow:   rgba(74, 158, 255, 0.28);
   --primary-fill: var(--tech-cyan);
   --primary-on:   #0A1628;
 
@@ -34,7 +34,7 @@
   --color-bg-footer:      rgba(244, 247, 250, 0.85);
   --bg-rgb:               244, 247, 250;
 
-  --link:                 #0A6B5A;   /* 浅色链接：深青（tech-cyan 作文字仅 1.78:1）*/
+  --link:                 var(--primary-deep);   /* 浅色链接：加深主色（随强调色）*/
 
   --color-text-primary:   #0D1B2A;
   --color-text-body:      #1A2A3A;

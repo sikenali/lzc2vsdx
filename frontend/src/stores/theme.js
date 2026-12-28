@@ -2,19 +2,19 @@ import { reactive } from 'vue'
 
 export const THEME_KEY = 'c2vsdx:theme'
 
-/** Default theme: light Nebula, cyan accent, topbar layout. */
-export const DEFAULT_THEME = { mode: 'light', accent: 'cyan', layout: 'topbar' }
+/** Default theme: light Nebula, 琉璃蓝 accent, topbar layout. */
+export const DEFAULT_THEME = { mode: 'light', accent: 'blue', layout: 'topbar' }
 
 /**
  * 5 accent palettes（DESIGN-1 §6.3 Nebula 科技风）：
- * 电光青·默认 / 赛博金 / 玉绿 / 琉璃蓝 / 霓虹珊瑚
+ * 电光青 / 赛博金 / 玉绿 / 琉璃蓝·默认 / 霓虹珊瑚
  * `on` = 主色上文字颜色；`deep` = 加深变体。
  */
 export const ACCENTS = {
-  cyan:  { name: '电光青·默认', color: '#00D4AA', soft: '#E8FFF8', on: '#0A1628', deep: '#0A6B5A' },
+  cyan:  { name: '电光青',      color: '#00D4AA', soft: '#E8FFF8', on: '#0A1628', deep: '#0A6B5A' },
   gold:  { name: '赛博金',      color: '#FFB347', soft: '#FFF8E6', on: '#0A1628', deep: '#C67A10' },
   green: { name: '玉绿',        color: '#00A878', soft: '#E6FFF4', on: '#0A1628', deep: '#008A62' },
-  blue:  { name: '琉璃蓝',      color: '#4A9EFF', soft: '#EBF4FF', on: '#0A1628', deep: '#2D7FD9' },
+  blue:  { name: '琉璃蓝·默认', color: '#4A9EFF', soft: '#EBF4FF', on: '#0A1628', deep: '#2D7FD9' },
   coral: { name: '霓虹珊瑚',    color: '#FF4D6D', soft: '#FFF0F3', on: '#0A1628', deep: '#D13A56' },
 }
 

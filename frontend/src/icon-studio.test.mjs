@@ -24,18 +24,21 @@ test('icon-studio 源码复制进 public/（Vite 会原样进 dist）', () => {
   assert.ok(!existsSync(new URL('public/icon-studio/_qa', root)), '不应复制 _qa/')
 })
 
-test('IconStudioView：iframe + 6 分类栏 + 泳道→flow-swimlane/时序架构无模板', async () => {
+test('IconStudioView：iframe + 分类联动（分类栏并入 AppHeader，状态经共享 store）', async () => {
   const v = await read('./views/IconStudioView.vue')
+  const store = await read('./stores/iconStudio.js')
   assert.match(v, /<iframe/)                       // F1 有 iframe
   assert.match(v, /icon-studio\/index\.html/)      // F1 src
   assert.match(v, /postMessage/)                   // 联动
   assert.match(v, /c2vsdx:switch/)                 // 消息类型
+  assert.match(v, /state\.active/)                 // 监听共享分类状态
+  // 6 分类 + 模块/模板映射在共享 store（分类栏渲染在 AppHeader）
   for (const c of ['流程图','时序图','组成图','关系图','架构图','泳道图'])
-    assert.match(v, new RegExp(c), `缺分类「${c}」`)
-  assert.match(v, /flow-swimlane/)                 // F2 泳道→flow-swimlane
-  assert.match(v, /flow-simple/)                   // 流程图
-  assert.match(v, /'star'/)                        // 组成图→topology star
-  assert.match(v, /'mesh'/)                        // 关系图→topology mesh
+    assert.match(store, new RegExp(c), `缺分类「${c}」`)
+  assert.match(store, /flow-swimlane/)             // F2 泳道→flow-swimlane
+  assert.match(store, /flow-simple/)               // 流程图
+  assert.match(store, /'star'/)                    // 组成图→topology star
+  assert.match(store, /'mesh'/)                    // 关系图→topology mesh
 })
 
 test('TuoPu app.js 响应 c2vsdx:switch（先切模块，再按需套模板）', async () => {
@@ -51,7 +54,7 @@ test('「图标绘制」标签接入 header/sidebar/router/宽布局', async () 
   const nav    = await read('./components/SideNav.vue')
   const router = await read('./router.js')
   const app    = await read('./App.vue')
-  assert.match(header, /图标绘制/)
+  assert.match(header, /图标绘制/)   // 主工具导航回顶栏（图标+文字）
   assert.match(nav,    /图标绘制/)
   assert.match(router, /IconStudioView/)
   assert.match(router, /path:\s*['"]\/icon['"]/)
@@ -78,22 +81,38 @@ test('IconStudioView iframe src 用根绝对路径（/icon/ 下不偏移）', as
   assert.doesNotMatch(v, /['"]icon-studio\/index\.html['"]/)    // 无前导 / 的相对串不存在
 })
 
-test('图标绘制：6 分类栏移到顶部居中，iframe 顶栏去掉品牌/模块标签/帮助', async () => {
+test('图标绘制：主工具导航回顶栏 + 分类栏居中并入 AppHeader，TuoPu 4 按钮移底部', async () => {
   const v = await read('./views/IconStudioView.vue')
+  const header = await read('./components/AppHeader.vue')
+  const footer = await read('./components/AppFooter.vue')
   const html = await readFile(new URL('../public/icon-studio/index.html', import.meta.url), 'utf8')
   const app = await readFile(new URL('../public/icon-studio/js/app.js', import.meta.url), 'utf8')
-  // 分类栏在 iframe 之前（顶部），且居中、下边框
-  assert.ok(v.indexOf('studio-cat-bar') < v.indexOf('studio-frame'), '分类栏应在 iframe 上方')
-  assert.match(v, /\.studio-cat-bar\s*\{[\s\S]*justify-content:\s*center/)
-  assert.match(v, /\.studio-cat-bar\s*\{[\s\S]*border-bottom/)
-  assert.doesNotMatch(v, /\.studio-cat-bar\s*\{[\s\S]*border-top/)
-  // TuoPu 顶栏不再显示品牌标题与 5 个模块标签，也不显示帮助按钮/弹窗
+  // 分类栏已从视图移到全局 AppHeader（与 header 同一行），视图中不再有分类栏
+  assert.doesNotMatch(v, /studio-cat-bar/, '分类栏应移出 IconStudioView')
+  // 主工具导航（图标+文字）回顶栏
+  assert.match(header, /nav-center/)
+  assert.match(header, /nav-item/)
+  assert.match(header, /nav-label/)
+  assert.match(header, /icon.*图标绘制.*shape-2-line|图标绘制/)
+  // 分类栏在 header 中，居中；仅图标绘制页显示
+  assert.match(header, /studio-cat-bar/)
+  assert.match(header, /\.studio-cat-bar\s*\{[\s\S]*justify-content:\s*center/)
+  assert.match(header, /route\.name === 'icon'/)    // 仅图标绘制页显示
+  assert.match(header, /useIconStudio/)             // 经共享 store 联动
+  // 底部中间不再显示主工具导航（footer 移除 footer-nav）
+  assert.doesNotMatch(footer, /footer-nav/)
+  assert.doesNotMatch(footer, /图标绘制/)
+  // TuoPu 顶栏已移除（4 按钮移到底部中间操作栏），也不显示品牌标题/模块标签/帮助
+  assert.doesNotMatch(html, /class="app-header"/)
+  assert.doesNotMatch(html, /header-actions/)
   assert.doesNotMatch(html, /class="brand"/)
   assert.doesNotMatch(html, /可视化绘图工作台/)
   assert.doesNotMatch(html, /class="module-tabs"/)
   assert.doesNotMatch(html, /id="btnHelp"/)
   assert.doesNotMatch(html, /id="helpModal"/)
-  // 新建/保存/导出/导入仍保留
+  // 底部中间操作栏承载 新建/保存/导出/导入
+  assert.match(html, /class="app-bottom-bar"/)
+  assert.match(html, /bottom-actions/)
   for (const id of ['btnNew', 'btnSave', 'btnExport', 'btnImport']) {
     assert.match(html, new RegExp(`id="${id}"`), `缺少 ${id}`)
   }

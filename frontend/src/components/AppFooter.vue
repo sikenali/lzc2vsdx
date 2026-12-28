@@ -2,8 +2,11 @@
   <footer class="app-footer">
     <div class="footer-left">
       <BrandLogo :size="18" :icon="12" :radius="6" />
-      <span class="footer-brand-text">自动化 visio 图生成器</span>
+      <span class="footer-brand-text">懒猫微锶</span>
     </div>
+
+    <!-- 主工具导航已回顶栏（AppHeader 图标+文字），footer 底部中间不再显示标签切换 -->
+
     <div class="footer-right">
       © 2026 懒猫微锶 · Powered by
       <a href="https://lazycat.cloud/" target="_blank" rel="noopener noreferrer">LightOS</a>
@@ -45,10 +48,10 @@ import BrandLogo from './BrandLogo.vue'
   width: 320px; text-align: right; font-size: 12px; color: var(--ink-4); flex: none;
 }
 .footer-right a {
-  color: var(--ink-3); text-decoration: underline;
-  text-underline-offset: 2px; transition: color var(--t-fast) ease;
+  color: var(--tech-cyan); text-decoration: none;
+  transition: color var(--t-fast) ease;
 }
-.footer-right a:hover { color: var(--tech-cyan); }
+.footer-right a:hover { color: var(--primary-deep); }
 
 @media (max-width: 900px) {
   .app-footer { padding: 0 16px; }

@@ -3,7 +3,7 @@
     <!-- 品牌信息卡片（居中） -->
     <section class="about-card">
       <div class="about-badge">
-        <BrandLogo :size="56" :icon="30" :radius="14" />
+        <BrandLogo :size="84" :icon="46" :radius="22" />
       </div>
 
       <h2 class="about-name">懒猫微锶</h2>
@@ -54,7 +54,7 @@ const YEAR = new Date().getFullYear()
   padding: 36px 24px;
 }
 .about-badge {
-  width: 112px; height: 112px; border-radius: 50%;
+  width: 152px; height: 152px; border-radius: 50%;
   border: 0.6px solid var(--line);
   background: var(--bg-soft);
   display: flex; align-items: center; justify-content: center;
@@ -85,7 +85,7 @@ const YEAR = new Date().getFullYear()
   margin-top: 26px; font-size: 13px; color: var(--ink-5);
 }
 .about-copy a {
-  color: var(--ink-3); text-decoration: underline; text-underline-offset: 2px;
+  color: var(--tech-cyan); text-decoration: none;
 }
-.about-copy a:hover { color: var(--tech-cyan); }
+.about-copy a:hover { color: var(--primary-deep); }
 </style>

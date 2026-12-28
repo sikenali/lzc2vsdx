@@ -73,19 +73,18 @@ function onGenerated(payload) {
 .text-page {
   display: flex;
   align-items: stretch;
-  justify-content: space-between;
-  gap: 24px;
+  gap: 20px;
   width: 100%;
-  max-width: 860px;
+  max-width: 1160px;
   margin: 0 auto;
   height: calc(100vh - 170px - var(--titlebar-h, 0px));
   min-height: 560px;
 }
 
-/* ── 左栏：6 类图表分类 ── */
+/* ── 左栏：6 类图表分类（约 3/10）── */
 .left-column {
-  width: 300px;
-  flex: none;
+  flex: 3 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -124,18 +123,13 @@ function onGenerated(payload) {
   padding-right: 2px;
 }
 
-/* ── 右栏：AI 对话框 ── */
+/* ── 右栏：AI 对话框（约 7/10）── */
 .right-column {
-  width: 420px;
-  flex: none;
+  flex: 7 1 0;
+  min-width: 0;
   min-height: 0;
   display: flex;
   padding-top: 4px;
-}
-
-@media (max-width: 1180px) {
-  .left-column { width: 260px; }
-  .right-column { width: 360px; }
 }
 
 @media (max-width: 960px) {

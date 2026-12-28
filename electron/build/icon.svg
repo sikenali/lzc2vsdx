@@ -1,9 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#00D4AA"/>
-  <g fill="none" stroke="#0A1628" stroke-width="30" stroke-linejoin="round" stroke-linecap="round">
-    <rect x="171" y="64" width="171" height="128" rx="16"/>
-    <rect x="43" y="320" width="171" height="128" rx="16"/>
-    <rect x="299" y="320" width="171" height="128" rx="16"/>
-    <path d="M256 192v64M128 256h256M128 256v64M384 256v64"/>
+  <rect width="512" height="512" rx="112" fill="#4A9EFF"/>
+  <path d="M256 222v64M130 286h252M130 286v42M382 286v42" fill="none" stroke="#0A1628" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#0A1628">
+    <!-- 顶部节点：猫头（圆角矩形 + 双圆角耳），匹配新图标 -->
+    <rect x="154" y="102" width="205" height="119" rx="43"/>
+    <rect x="141" y="26" width="72" height="94" rx="36" transform="rotate(-16 177 72)"/>
+    <rect x="299" y="26" width="72" height="94" rx="36" transform="rotate(16 335 72)"/>
+    <!-- 两个子节点 -->
+    <rect x="51" y="328" width="158" height="111" rx="36"/>
+    <rect x="303" y="328" width="158" height="111" rx="36"/>
   </g>
 </svg>

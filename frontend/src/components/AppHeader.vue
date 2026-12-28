@@ -1,5 +1,5 @@
 <template>
-  <header class="app-header" :class="{ 'sidebar-mode': isSidebar }">
+  <header class="app-header" :class="{ 'sidebar-mode': isSidebar, 'cat-bar-mode': isIcon }">
     <div class="header-brand" @click="go('/')">
       <BrandLogo :size="36" :icon="22" :radius="8" />
       <span class="brand-name">懒猫微锶</span>
@@ -9,8 +9,8 @@
 
     <span class="header-title">{{ subtitle }}</span>
 
-    <!-- §2.3 标签区（无底部指示条，激活态用电光青文字标识） -->
-    <div class="header-tabs-wrapper">
+    <!-- 主工具导航（图标+文字）回顶栏；图标绘制页再并入 6 分类栏，同一居中区 -->
+    <div class="header-center">
       <nav class="nav-center" role="navigation" aria-label="主工具导航">
         <button
           v-for="tab in TABS"
@@ -22,6 +22,23 @@
         >
           <i :class="tab.icon + ' nav-icon'"></i>
           <span class="nav-label">{{ tab.label }}</span>
+        </button>
+      </nav>
+
+      <!-- 图标绘制页：6 分类并入 header 同一行（居中） -->
+      <nav v-if="isIcon" class="studio-cat-bar" role="navigation" aria-label="图表分类">
+        <button
+          v-for="cat in categories"
+          :key="cat.key"
+          type="button"
+          class="cat-btn"
+          :class="{ active: state.active === cat.key }"
+          :title="cat.label"
+          :aria-label="cat.label"
+          :aria-current="state.active === cat.key ? 'page' : undefined"
+          @click="setActive(cat.key)"
+        >
+          <i :class="cat.icon" aria-hidden="true"></i>
         </button>
       </nav>
     </div>
@@ -43,13 +60,15 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandLogo from './BrandLogo.vue'
 import { useTheme } from '../stores/theme.js'
+import { useIconStudio } from '../stores/iconStudio.js'
 
 const route = useRoute()
 const router = useRouter()
 const { theme } = useTheme()
+const { categories, state, setActive } = useIconStudio()
 const emit = defineEmits(['open-settings'])
 
-// TABS 注册表（C2VSDX 两种模式，配色对应 §2.3.2 brand 色板）
+// TABS 注册表（C2VSDX 三种模式，配色对应 §2.3.2 brand 色板）
 const TABS = [
   { key: 'text',  label: '文本生成', path: '/',      icon: 'ri-file-text-line', colorName: 'gold' },
   { key: 'image', label: '图片生成', path: '/image', icon: 'ri-image-line',     colorName: 'blue' },
@@ -59,6 +78,8 @@ const TABS = [
 const active    = computed(() => route.meta.tab || 'text')
 const subtitle  = computed(() => route.meta.subtitle || '文本生成 Visio 图')
 const isSidebar = computed(() => theme.layout === 'sidebar')
+// 图标绘制页：分类栏并入 header 同一行
+const isIcon    = computed(() => route.name === 'icon')
 const backIcon  = computed(() => (route.name === 'result' ? 'ri-arrow-go-back-line' : 'ri-arrow-left-line'))
 // 首页（文本/图片生成主路由）不显示返回按钮
 const isHome    = computed(() => route.name === 'text' || route.name === 'image')
@@ -111,19 +132,25 @@ function settings() { emit('open-settings') }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
-/* sidebar mode: hide brand tabs, show only title (§2.2) */
+/* sidebar mode: hide brand + 中部导航，显示 title（§2.2） */
 .header-title {
   display: none; flex: 1; min-width: 0;
   font-size: 14px; color: var(--ink-3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .app-header.sidebar-mode .header-brand,
-.app-header.sidebar-mode .header-tabs-wrapper { display: none; }
+.app-header.sidebar-mode .header-center { display: none; }
 .app-header.sidebar-mode .header-title { display: block; }
+/* 图标绘制页分类栏并入 header 时，隐藏居中标题避免重复 */
+.app-header.cat-bar-mode .header-title { display: none; }
 
-/* ── §2.3 标签区 ────────────────────────────────────────────── */
-.header-tabs-wrapper { flex: 1; display: flex; justify-content: center; }
+/* ── 中部：主工具导航 + 图标绘制分类栏（整体居中） ───────── */
+.header-center {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
 
+/* ── §2.3 主工具导航（图标+文字） ─────────────────────────── */
 .nav-center {
   display: flex; align-items: center; gap: 4px;
 }
@@ -157,7 +184,7 @@ function settings() { emit('open-settings') }
 .nav-item:active { transform: scale(0.97); transition-duration: var(--t-snap); }
 .nav-item:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(var(--tech-cyan-rgb),0.3); }
 
-/* 激活态：文字变电光青 */
+/* 激活态：文字变电光青（无底部滑动指示条） */
 .nav-item.active { color: var(--tech-cyan); font-weight: 600; }
 
 .nav-icon  { font-size: 16px; flex-shrink: 0; line-height: 1; }
@@ -171,10 +198,36 @@ function settings() { emit('open-settings') }
 .nav-item.active.color-blue .nav-icon { color: var(--tech-cyan); }
 .nav-item.active.color-coral .nav-icon { color: var(--tech-cyan); }
 
+/* ── 图标绘制分类栏（并入 header 同一行，居中） ──────────── */
+.studio-cat-bar {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.cat-btn {
+  width: 38px; height: 38px; flex: none;
+  border-radius: var(--radius-sm);
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: none; cursor: pointer;
+  color: var(--ink-3); font-size: 18px;
+  transition: background var(--t-fast) var(--ease-smooth),
+    color var(--t-fast) var(--ease-smooth),
+    transform var(--t-fast) var(--ease-spring),
+    box-shadow var(--t-fast) var(--ease-smooth);
+}
+/* hover 与主工具导航统一（强调色微底 + 上浮） */
+.cat-btn:hover {
+  background: rgba(var(--tech-cyan-rgb), 0.08); color: var(--tech-cyan); transform: translateY(-1px);
+}
+.cat-btn.active {
+  background: var(--tech-cyan); color: var(--primary-on);
+  box-shadow: var(--glow-xs);
+}
+.cat-btn:active { transform: scale(0.94); transition-duration: var(--t-snap); }
+.cat-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(var(--tech-cyan-rgb), 0.3); }
+
 /* ── §2.3.4 右侧圆形按钮 36×36px ─────────────────────────── */
 .header-actions {
   width: 280px; display: flex; justify-content: flex-end; align-items: center; gap: 6px;
-  flex: none;   /* 与左侧 brand 等宽，保持标签居中 */
+  flex: none;   /* 与左侧 brand 等宽，保持中部居中 */
 }
 
 .round-btn {
@@ -206,5 +259,6 @@ function settings() { emit('open-settings') }
   .brand-name { font-size: 16px; }
   .nav-label { font-size: 12px; }
   .nav-icon { font-size: 14px; }
+  .header-center { gap: 6px; }
 }
 </style>

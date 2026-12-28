@@ -117,8 +117,9 @@ test('tokens define glow + transition tokens (§1.4/§11.2)', async () => {
   assert.match(tokens, /--ease-spring:\s*cubic-bezier\(0\.34,\s*1\.56,\s*0\.64,\s*1\)/)
 })
 
-test('header 64px glass + glow divider；标签无底部指示条（§2.1/§2.3）', async () => {
+test('header 64px glass + glow divider；主工具导航回顶栏（图标+文字）（§2.1/§2.3）', async () => {
   const header = await read('./components/AppHeader.vue')
+  const footer = await read('./components/AppFooter.vue')
   assert.match(header, /height:\s*64px/)
   assert.match(header, /backdrop-filter/)
   assert.match(header, /blur\(\s*16px\s*\)/)
@@ -126,17 +127,31 @@ test('header 64px glass + glow divider；标签无底部指示条（§2.1/§2.3�
   assert.match(header, /rgba\(var\(--tech-cyan-rgb\),\s*0\.25\)/)
   // 激活态用电光青文字标识（无底部滑动指示条）
   assert.doesNotMatch(header, /\.nav-indicator/)
-  assert.match(header, /\.nav-item\.active\s*\{[\s\S]*color:\s*var\(--tech-cyan\)/)
+  // 主工具导航回顶栏：header 含 .nav-item（图标+文字）
+  assert.match(header, /\.nav-item/)
+  assert.match(header, /\.nav-label/)
+  // footer 底部中间不再显示主工具导航
+  assert.doesNotMatch(footer, /footer-nav/)
+  assert.doesNotMatch(footer, /\.nav-item/)
 })
 
-test('nav items follow §2.3 spec: cyan hover/focus lift + 右侧 round-btn 恢复', async () => {
+test('header 主工具导航：图标+文字 + hover 微上浮/强调色微底 + 激活态电光青（§2.3）', async () => {
   const header = await read('./components/AppHeader.vue')
-  // 导航项 hover 微上浮 + 顶部微光条
+  const footer = await read('./components/AppFooter.vue')
+  // 导航项 hover 微上浮 + 强调色微底
   assert.match(header, /\.nav-item:hover\s*\{[\s\S]*translateY\(-1px\)/)
-  assert.match(header, /\.nav-item:hover::before\s*\{[\s\S]*opacity:\s*1/)
+  assert.match(header, /\.nav-item:hover\s*\{[\s\S]*rgba\(var\(--tech-cyan-rgb\),\s*0\.07\)/)
   assert.match(header, /\.nav-item:active\s*\{[\s\S]*scale\(0\.97\)/)
   assert.match(header, /\.nav-item:focus-visible\s*\{[\s\S]*rgba\(var\(--tech-cyan-rgb\),\s*0\.3\)/)
-  // 返回/设置圆形按钮已恢复（round-btn）
+  // 图标+文字均显示（非 hover 展开式）
+  assert.match(header, /\.nav-icon/)
+  assert.match(header, /\.nav-label/)
+  // 激活态文字变电光青
+  assert.match(header, /\.nav-item\.active\s*\{[\s\S]*color:\s*var\(--tech-cyan\)/)
+  // footer 不再承载主工具导航
+  assert.doesNotMatch(footer, /footer-nav/)
+  assert.doesNotMatch(footer, /footer-nav-item/)
+  // 返回/设置圆形按钮仍在 header
   assert.match(header, /\.round-btn/)
 })
 
@@ -179,10 +194,16 @@ test('UiModal 深空毛玻璃底（仅 dark）+ scale 入场（§8.1）', async 
   assert.match(modal, /default:\s*16/)       // radius 16px（token 阶梯 lg）
 })
 
-test('AppFooter 48px + tech-cyan 链接（§2.1）', async () => {
+test('AppFooter 48px + tech-cyan 链接 + 品牌名（§2.1）', async () => {
   const footer = await read('./components/AppFooter.vue')
   assert.match(footer, /height:\s*48px/)
   assert.match(footer, /\[data-theme="dark"\]\s*\.app-footer\s*\{[\s\S]*background:\s*rgba\(15,\s*22,\s*35,\s*0\.88\)/)
+  // 品牌名由「自动化 visio 图生成器」改为「懒猫微锶」
+  assert.match(footer, /懒猫微锶/)
+  assert.doesNotMatch(footer, /自动化\s*visio/)
+  // LightOS 链接去掉下划线，颜色随强调色
+  assert.match(footer, /\.footer-right\s+a\s*\{[\s\S]*color:\s*var\(--tech-cyan\)/)
+  assert.doesNotMatch(footer, /\.footer-right\s+a\s*\{[\s\S]*text-decoration:\s*underline/)
 })
 
 test('base.css: body 15px + 电光青 focus ring（§1.5/§1.6）', async () => {
@@ -275,23 +296,23 @@ test('AppHeader 恢复返回/设置按钮；Electron 标题栏不再有设置', 
   assert.doesNotMatch(tb, /defineEmits/)
 })
 
-test('BrandLogo 项目徽标：电光青圆角底 + 层级流程图（根上/两子下，非回旋标）', async () => {
+test('BrandLogo 项目徽标：直接渲染应用图标 icon.png（与 LPK/启动器/exe 图标一致）', async () => {
   const logo = await read('./components/BrandLogo.vue')
-  assert.match(logo, /background:\s*var\(--primary\)/)
-  assert.match(logo, /color:\s*var\(--primary-on\)/)
-  assert.doesNotMatch(logo, /background:\s*transparent/)
-  // 层级流程图：根节点在上（x=8,y=3），两个子节点在下（x=2/x=14,y=15），分叉连线
-  assert.match(logo, /<rect x="8" y="3"/)
-  assert.match(logo, /<rect x="2" y="15"/)
-  assert.match(logo, /<rect x="14" y="15"/)
-  assert.match(logo, /M12 9v3M6 12h12M6 12v3M18 12v3/)
-  // 旧品字排布（两个上、一个下）已移除
-  assert.doesNotMatch(logo, /<rect x="2" y="3"/)
-  assert.doesNotMatch(logo, /<rect x="8" y="15"/)
-  // exe 图标源同步为层级图
+  // 使用 icon.png 图片而非手绘几何 SVG
+  assert.match(logo, /assets\/icon\.png/)
+  assert.match(logo, /<img/)
+  assert.match(logo, /:src=/)
+  // 手绘几何猫头 SVG 已移除
+  assert.doesNotMatch(logo, /<rect x="7.2" y="4.8"/)
+  assert.doesNotMatch(logo, /M12 10.4v3M6.1 13.4h11.8/)
+  // 不再用纯色背景 + 前景色模拟徽标
+  assert.doesNotMatch(logo, /background:\s*var\(--primary\)/)
+  // exe 图标源同步为猫头节点图（蓝底 #4A9EFF）
   const icon = await read('../../electron/build/icon.svg')
-  assert.match(icon, /M256 192v64M128 256h256M128 256v64M384 256v64/)
-  assert.match(icon, /<rect x="171" y="64"/)
+  assert.match(icon, /M256 222v64M130 286h252M130 286v42M382 286v42/)
+  assert.match(icon, /<rect x="154" y="102"/)
+  assert.match(icon, /fill="#4A9EFF"/)
+  assert.match(icon, /rotate\(-16 177 72\)/)   // 左耳
 })
 
 test('Diagram 预览/骨架 深色适配：无硬编码暖色，全部用 --diagram-* 令牌', async () => {

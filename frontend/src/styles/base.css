@@ -117,6 +117,8 @@ ul, ol { list-style: none; }
   *, *::before, *::after {
     transition-duration: 0.01ms !important; animation-duration: 0.01ms !important;
   }
-  .tab:hover, .tab:active, .nav-item:hover, .nav-item:active { transform: none; }
+  .tab:hover, .tab:active, .nav-item:hover, .nav-item:active,
+  .footer-nav-item:hover, .footer-nav-item:active,
+  .cat-btn:hover, .cat-btn:active { transform: none; }
 }
 @media (max-width: 900px) { .app-main { padding: 16px 16px 24px; } }

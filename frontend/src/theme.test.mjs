@@ -41,8 +41,8 @@ test('setMode 持久化并应用到 DOM，非法值回退默认', () => {
     const { setMode } = useTheme()
     setMode('dark')
     assert.equal(attrs['data-theme'], 'dark')
-    // Nebula 默认强调色为 cyan
-    assert.equal(attrs['data-accent'], 'cyan')
+    // Nebula 默认强调色为 琉璃蓝
+    assert.equal(attrs['data-accent'], 'blue')
     assert.equal(JSON.parse(persisted['c2vsdx:theme']).mode, 'dark')
 
     setMode('banana')
