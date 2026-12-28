@@ -6,9 +6,7 @@
         <div class="section-title-row">
           <span class="title-bar"></span>
           <span class="title-text">选择图表类型</span>
-          <span class="title-desc">单选，发送后按所选类型生成</span>
         </div>
-        <div class="selected-count"><span>已选</span><strong>1</strong><span>项</span></div>
       </div>
 
       <div class="type-list">
@@ -97,20 +95,6 @@ function onGenerated(payload) {
   justify-content: space-between;
   flex: none;
   margin-bottom: 10px;
-}
-
-.selected-count {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--ink-4);
-}
-
-.selected-count strong {
-  color: var(--tech-cyan);
-  font-weight: 600;
-  font-family: var(--font-mono);
 }
 
 .type-list {

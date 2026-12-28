@@ -3,11 +3,13 @@
     <div class="header-brand" @click="go('/')">
       <BrandLogo :size="36" :icon="22" :radius="8" />
       <span class="brand-name">懒猫微锶</span>
-      <span class="brand-divider"></span>
-      <span class="brand-sub">{{ subtitle }}</span>
+      <template v-if="!hideSubtitle">
+        <span class="brand-divider"></span>
+        <span class="brand-sub">{{ subtitle }}</span>
+      </template>
     </div>
 
-    <span class="header-title">{{ subtitle }}</span>
+    <span v-if="!hideSubtitle" class="header-title">{{ subtitle }}</span>
 
     <!-- 主工具导航（图标+文字）回顶栏；图标绘制页隐藏主导航，仅显示 6 分类栏（图标+下方文字） -->
     <div class="header-center">
@@ -78,6 +80,8 @@ const TABS = [
 
 const active    = computed(() => route.meta.tab || 'text')
 const subtitle  = computed(() => route.meta.subtitle || '文本生成 Visio 图')
+// 仅首页（文本生成）去掉顶栏副标题「文本生成 Visio 图」，其余页面保留
+const hideSubtitle = computed(() => route.name === 'text')
 const isSidebar = computed(() => theme.layout === 'sidebar')
 // 图标绘制页：分类栏并入 header 同一行
 const isIcon    = computed(() => route.name === 'icon')
