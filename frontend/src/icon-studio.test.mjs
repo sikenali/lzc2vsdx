@@ -24,14 +24,17 @@ test('icon-studio 源码复制进 public/（Vite 会原样进 dist）', () => {
   assert.ok(!existsSync(new URL('public/icon-studio/_qa', root)), '不应复制 _qa/')
 })
 
-test('IconStudioView：iframe + 分类联动（分类栏并入 AppHeader，状态经共享 store）', async () => {
-  const v = await read('./views/IconStudioView.vue')
+test('IconStudioFrame：常驻 iframe + 分类联动（分类栏并入 AppHeader，状态经共享 store）', async () => {
+  const f = await read('./components/IconStudioFrame.vue')
+  const app = await read('./App.vue')
   const store = await read('./stores/iconStudio.js')
-  assert.match(v, /<iframe/)                       // F1 有 iframe
-  assert.match(v, /icon-studio\/index\.html/)      // F1 src
-  assert.match(v, /postMessage/)                   // 联动
-  assert.match(v, /c2vsdx:switch/)                 // 消息类型
-  assert.match(v, /state\.active/)                 // 监听共享分类状态
+  assert.match(f, /<iframe/)                       // F1 有 iframe
+  assert.match(f, /icon-studio\/index\.html/)      // F1 src
+  assert.match(f, /postMessage/)                   // 联动
+  assert.match(f, /c2vsdx:switch/)                 // 消息类型
+  assert.match(f, /state\.active/)                 // 监听共享分类状态
+  assert.match(f, /v-show/)                        // 常驻：v-show 切换（不卸载 iframe）
+  assert.match(app, /IconStudioFrame/)             // 提升到 App.vue 常驻渲染
   // 6 分类 + 模块/模板映射在共享 store（分类栏渲染在 AppHeader）
   for (const c of ['流程图','时序图','组成图','关系图','架构图','泳道图'])
     assert.match(store, new RegExp(c), `缺分类「${c}」`)
@@ -75,10 +78,16 @@ test('ImageView 上传后文件名/大小跟随主题（--ink/--ink-3）', async
   assert.doesNotMatch(iv, /rgba\(232,\s*238,\s*245/)
 })
 
-test('IconStudioView iframe src 用根绝对路径（/icon/ 下不偏移）', async () => {
+test('IconStudioFrame iframe src 用根绝对路径（/icon/ 下不偏移）', async () => {
+  const f = await read('./components/IconStudioFrame.vue')
+  assert.match(f, /['"]\/icon-studio\/index\.html['"]/)        // 前导 / 绝对
+  assert.doesNotMatch(f, /['"]icon-studio\/index\.html['"]/)    // 无前导 / 的相对串不存在
+})
+
+test('IconStudioView 不再持有 iframe（提升到 IconStudioFrame 常驻）', async () => {
   const v = await read('./views/IconStudioView.vue')
-  assert.match(v, /['"]\/icon-studio\/index\.html['"]/)        // 前导 / 绝对
-  assert.doesNotMatch(v, /['"]icon-studio\/index\.html['"]/)    // 无前导 / 的相对串不存在
+  assert.doesNotMatch(v, /<iframe/)                 // 视图不再渲染 iframe
+  assert.doesNotMatch(v, /icon-studio\/index\.html/) // src 已移出
 })
 
 test('图标绘制：主工具导航回顶栏 + 分类栏居中并入 AppHeader，TuoPu 4 文件按钮移回顶部工具栏', async () => {

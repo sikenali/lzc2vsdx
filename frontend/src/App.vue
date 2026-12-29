@@ -7,6 +7,8 @@
       <AppHeader @open-settings="showSettings = true" />
       <main class="app-main">
         <div class="app-container" :class="{ wide: isWide }">
+          <!-- 常驻图标绘制工作台 iframe：仅 /icon 显示，加载一次后切换回即现（避免每次重载 336KB 脚本） -->
+          <IconStudioFrame />
           <router-view v-slot="{ Component }">
             <transition name="fade" mode="out-in">
               <component :is="Component" />
@@ -38,6 +40,7 @@ import AppFooter from './components/AppFooter.vue'
 import SettingsModal from './components/SettingsModal.vue'
 import SideNav from './components/SideNav.vue'
 import WindowTitleBar from './components/WindowTitleBar.vue'
+import IconStudioFrame from './components/IconStudioFrame.vue'
 import { useTheme } from './stores/theme.js'
 
 const route = useRoute()
@@ -80,6 +83,8 @@ onBeforeUnmount(() => {
 .app-shell.layout-sidebar { flex-direction: row; }
 .app-shell.layout-sidebar .app-main { justify-content: stretch; padding-left: 0; padding-right: 0; }
 .main-col { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+/* 常驻 IconStudioFrame 绝对定位铺满内容区（定位基准） */
+.app-container { position: relative; }
 .app-container.wide { width: 100%; max-width: none; }
 
 /* #1 桌面端：为固定标题栏预留 36px，并让内容避开（顶栏 sticky 用 --titlebar-h 对齐） */
