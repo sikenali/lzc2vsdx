@@ -112,6 +112,7 @@ import { analyzeText, cancelJob, createJob, getJob, subscribeJob } from '../api/
 import { loadLastInput, saveLastInput, saveSession } from '../api/store'
 import { loadModelConfig } from '../utils/modelConfig'
 import { makeEntry, reduceMessage } from '../utils/aiChat'
+import { applyTemplateFirst } from '../utils/aiTemplateFirst'
 import { toast } from '../utils/toast'
 
 const props = defineProps({
@@ -262,10 +263,11 @@ function handleJob(token, job) {
     const stats = job.stats || parsed.stats || { nodes: 0, edges: 0, labels: 0 }
     const title = job.title || parsed.title || '图表'
     const data = job.data || parsed.data
+    const tplNote = current.applied ? `\n已套用「${current.applied}」模板骨架。` : ''
     saveSession(job.id, { ...job, diagram_type: current.type, data })
     messages.value = reduceMessage(messages.value, current.assistantId, {
       status: 'done',
-      content: `已生成「${title}」：${stats.nodes} 个节点 · ${stats.edges} 条连线。\n正在打开结果页，可查看预览并导出 Visio 文件。`,
+      content: `已生成「${title}」：${stats.nodes} 个节点 · ${stats.edges} 条连线。${tplNote}\n正在打开结果页，可查看预览并导出 Visio 文件。`,
     })
     emit('generated', {
       preview: job.preview,
@@ -283,9 +285,10 @@ function handleJob(token, job) {
   if (job.status === 'done') {
     if (current && !current.emitted) {
       const parsed = current.parsed || {}
+      const tplNote = current.applied ? `\n已套用「${current.applied}」模板骨架。` : ''
       messages.value = reduceMessage(messages.value, current.assistantId, {
         status: 'done',
-        content: '已生成，但暂无可用图形预览。',
+        content: `已生成，但暂无可用图形预览。${tplNote}`,
       })
       emit('generated', {
         preview: job.preview || null,
@@ -307,13 +310,14 @@ function handleJob(token, job) {
   }
 }
 
-function watchJob(token, jobId, assistantId, parsed, type) {
+function watchJob(token, jobId, assistantId, parsed, type, applied = null) {
   current = {
     token,
     jobId,
     assistantId,
     parsed,
     type,
+    applied,
     emitted: false,
     lastStatus: 'running',
     unsub: null,
@@ -353,18 +357,20 @@ async function send() {
   try {
     const parsed = await analyzeText(type, text, props.parseModel)
     if (token !== runToken) return
+    // 模板优先：命中则用模板骨架回填真实标签，未命中原样透传
+    const { data, stats, title, applied } = applyTemplateFirst(type, text, parsed)
     saveLastInput({ mode: 'text', diagram_type: type, text })
     messages.value = reduceMessage(messages.value, assistantId, { content: '正在生成图形…' })
     const job = await createJob({
       mode: 'text',
       diagram_type: type,
-      data: parsed.data,
-      title: parsed.title,
-      stats: parsed.stats,
+      data,
+      title,
+      stats,
     })
     if (token !== runToken) return
-    saveSession(job.id, { ...job, diagram_type: type, data: parsed.data })
-    watchJob(token, job.id, assistantId, parsed, type)
+    saveSession(job.id, { ...job, diagram_type: type, data })
+    watchJob(token, job.id, assistantId, parsed, type, applied)
   } catch (e) {
     if (token !== runToken) return
     failMsg(assistantId, e.message)
