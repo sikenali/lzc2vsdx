@@ -107,6 +107,12 @@ function onGenerated(payload) {
   padding-right: 2px;
 }
 
+/* 每张 type-card 纵向拉伸填满左栏，使左栏底边与右侧 AI 面板对齐 */
+.type-list > :deep(.type-card) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 /* ── 右栏：AI 对话框（约 7/10）── */
 .right-column {
   flex: 7 1 0;
