@@ -80,8 +80,8 @@ const TABS = [
 
 const active    = computed(() => route.meta.tab || 'text')
 const subtitle  = computed(() => route.meta.subtitle || '文本生成 Visio 图')
-// 仅首页（文本生成）去掉顶栏副标题「文本生成 Visio 图」，其余页面保留
-const hideSubtitle = computed(() => route.name === 'text')
+// 主工具三页（文本/图片/图标）顶栏不再显示「X 生成 Visio 图」副标题；进度/结果页保留
+const hideSubtitle = computed(() => ['text', 'image', 'icon'].includes(route.name))
 const isSidebar = computed(() => theme.layout === 'sidebar')
 // 图标绘制页：分类栏并入 header 同一行
 const isIcon    = computed(() => route.name === 'icon')
@@ -143,8 +143,9 @@ function settings() { emit('open-settings') }
   font-size: 14px; color: var(--ink-3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.app-header.sidebar-mode .header-brand,
-.app-header.sidebar-mode .header-center { display: none; }
+/* sidebar mode：隐藏品牌；主导航仅非图标绘制页隐藏（图标绘制页保留 6 分类栏居中） */
+.app-header.sidebar-mode .header-brand { display: none; }
+.app-header.sidebar-mode:not(.cat-bar-mode) .header-center { display: none; }
 .app-header.sidebar-mode .header-title { display: block; }
 /* 图标绘制页分类栏并入 header 时，隐藏居中标题避免重复 */
 .app-header.cat-bar-mode .header-title { display: none; }
@@ -239,6 +240,7 @@ function settings() { emit('open-settings') }
 .header-actions {
   width: 280px; display: flex; justify-content: flex-end; align-items: center; gap: 6px;
   flex: none;   /* 与左侧 brand 等宽，保持中部居中 */
+  margin-left: auto;  /* sidebar 模式（无 flex:1 占位元素）时仍贴右 */
 }
 
 .round-btn {

@@ -81,7 +81,7 @@ test('IconStudioView iframe src 用根绝对路径（/icon/ 下不偏移）', as
   assert.doesNotMatch(v, /['"]icon-studio\/index\.html['"]/)    // 无前导 / 的相对串不存在
 })
 
-test('图标绘制：主工具导航回顶栏 + 分类栏居中并入 AppHeader，TuoPu 4 按钮移底部', async () => {
+test('图标绘制：主工具导航回顶栏 + 分类栏居中并入 AppHeader，TuoPu 4 文件按钮移回顶部工具栏', async () => {
   const v = await read('./views/IconStudioView.vue')
   const header = await read('./components/AppHeader.vue')
   const footer = await read('./components/AppFooter.vue')
@@ -107,7 +107,7 @@ test('图标绘制：主工具导航回顶栏 + 分类栏居中并入 AppHeader�
   // 底部中间不再显示主工具导航（footer 移除 footer-nav）
   assert.doesNotMatch(footer, /footer-nav/)
   assert.doesNotMatch(footer, /图标绘制/)
-  // TuoPu 顶栏已移除（4 按钮移到底部中间操作栏），也不显示品牌标题/模块标签/帮助
+  // TuoPu 顶栏已移除（4 文件按钮回到顶部 toolbar 左侧 tool-group-file），也不显示品牌标题/模块标签/帮助
   assert.doesNotMatch(html, /class="app-header"/)
   assert.doesNotMatch(html, /header-actions/)
   assert.doesNotMatch(html, /class="brand"/)
@@ -115,12 +115,15 @@ test('图标绘制：主工具导航回顶栏 + 分类栏居中并入 AppHeader�
   assert.doesNotMatch(html, /class="module-tabs"/)
   assert.doesNotMatch(html, /id="btnHelp"/)
   assert.doesNotMatch(html, /id="helpModal"/)
-  // 底部中间操作栏承载 新建/保存/导出/导入
-  assert.match(html, /class="app-bottom-bar"/)
-  assert.match(html, /bottom-actions/)
+  // 4 个文件操作按钮（新建/保存/导出/导入）在顶部 toolbar 左侧（tool-group-file）
+  assert.match(html, /class="toolbar"/)
+  assert.match(html, /tool-group-file/)
   for (const id of ['btnNew', 'btnSave', 'btnExport', 'btnImport']) {
     assert.match(html, new RegExp(`id="${id}"`), `缺少 ${id}`)
   }
+  // 底部中间操作栏已移除（按钮回顶栏后不再需要）
+  assert.doesNotMatch(html, /app-bottom-bar/)
+  assert.doesNotMatch(html, /bottom-actions/)
   // app.js 不再绑定已删除的帮助按钮（避免 null.addEventListener）
   assert.doesNotMatch(app, /btnHelp|helpModal/)
 })
